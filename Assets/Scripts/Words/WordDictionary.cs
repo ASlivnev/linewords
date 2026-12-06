@@ -42,8 +42,8 @@ namespace WordsBlocks.Words
         public bool TryGetDefinition(string word, out string definition) =>
             _definitions.TryGetValue(word, out definition);
 
-        /// <summary>Случайное целевое слово длины [minLength, maxLength], не длиннее линии поля.</summary>
-        public string PickTarget(int minLength, int maxLength, Random random)
+        /// <summary>Все возможные целевые слова длины [minLength, maxLength].</summary>
+        public List<string> TargetPool(int minLength, int maxLength)
         {
             var pool = new List<string>();
             foreach (var t in _targets)
@@ -53,6 +53,13 @@ namespace WordsBlocks.Words
                 foreach (var w in _definitions.Keys)
                     if (w.Length >= minLength && w.Length <= maxLength) pool.Add(w);
 
+            return pool;
+        }
+
+        /// <summary>Случайное целевое слово длины [minLength, maxLength] (без учёта повторов).</summary>
+        public string PickTarget(int minLength, int maxLength, Random random)
+        {
+            var pool = TargetPool(minLength, maxLength);
             return pool.Count == 0 ? null : pool[random.Next(pool.Count)];
         }
     }

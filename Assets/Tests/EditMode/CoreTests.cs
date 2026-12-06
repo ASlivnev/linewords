@@ -225,6 +225,36 @@ namespace WordsBlocks.Tests
         }
 
         [Test]
+        public void TargetDeck_NoRepeatsUntilExhausted()
+        {
+            var pool = new[] { "КОРА", "ВОДА", "РЕКА", "ЛИСА", "ОКНО" };
+            var deck = new TargetDeck(pool, null, new System.Random(5));
+            var drawn = Enumerable.Range(0, pool.Length).Select(_ => deck.Next()).ToList();
+            CollectionAssert.AreEquivalent(pool, drawn);
+            Assert.AreEqual(0, deck.Remaining);
+        }
+
+        [Test]
+        public void TargetDeck_AfterReshuffle_DoesNotRepeatLast()
+        {
+            var pool = new[] { "КОРА", "ВОДА" };
+            for (var seed = 0; seed < 20; seed++)
+            {
+                var deck = new TargetDeck(pool, pool, new System.Random(seed));
+                Assert.AreNotEqual("ВОДА", deck.Next("ВОДА"));
+            }
+        }
+
+        [Test]
+        public void TargetDeck_RespectsSavedHistory()
+        {
+            var deck = new TargetDeck(new[] { "КОРА", "ВОДА", "РЕКА" }, new[] { "КОРА", "РЕКА", "УСТАРЕВШЕЕ" },
+                new System.Random(1));
+            Assert.AreEqual("ВОДА", deck.Next());
+            Assert.IsFalse(deck.Used.Contains("УСТАРЕВШЕЕ"));
+        }
+
+        [Test]
         public void RussianLanguagePack_Loads()
         {
             var pack = LanguagePack.Load("ru");

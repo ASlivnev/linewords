@@ -127,12 +127,17 @@ namespace WordsBlocks.Game
             Relayout();
         }
 
+        /// <summary>Следующее слово из «колоды»: без повторов, пока не выпадут все слова этой длины.</summary>
         private string PickTarget(DifficultySettings difficulty, string avoid)
         {
             var maxTarget = Mathf.Min(difficulty.TargetMaxLength, Mathf.Max(difficulty.Columns, difficulty.Rows));
-            string target = null;
-            for (var attempt = 0; attempt < 10 && (target == null || target == avoid); attempt++)
-                target = _lang.Words.PickTarget(difficulty.TargetMinLength, maxTarget, _random);
+            var key = $"WordsBlocks.UsedTargets.{_lang.Code}.{difficulty.TargetMinLength}-{maxTarget}";
+            var used = PlayerPrefs.GetString(key, "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+
+            var deck = new TargetDeck(_lang.Words.TargetPool(difficulty.TargetMinLength, maxTarget), used, _random);
+            var target = deck.Next(avoid);
+            PlayerPrefs.SetString(key, string.Join(",", deck.Used));
+            PlayerPrefs.Save();
             return target;
         }
 
