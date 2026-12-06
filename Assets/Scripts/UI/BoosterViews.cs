@@ -17,11 +17,16 @@ namespace WordsBlocks.UI
         private readonly Image[] _badges = new Image[BoosterConfig.All.Length];
         private readonly Text[] _counts = new Text[BoosterConfig.All.Length];
         private readonly RectTransform[] _buttons = new RectTransform[BoosterConfig.All.Length];
+        private RectTransform _bounds;
+
+        /// <summary>Прямоугольник вокруг кнопок — для подсветки в обучении.</summary>
+        public RectTransform Bounds => _bounds;
 
         public static BoosterBar Create(Transform parent, Action<BoosterType> onClick)
         {
             var rt = UiFactory.Rect("Boosters", parent).Stretch();
             var bar = rt.gameObject.AddComponent<BoosterBar>();
+            bar._bounds = UiFactory.Rect("Bounds", rt);
 
             foreach (var type in BoosterConfig.All)
             {
@@ -76,6 +81,7 @@ namespace WordsBlocks.UI
                 var x = area.center.x - total * 0.5f + size * 0.5f + i * (size + Gap);
                 _buttons[i].Place(new Vector2(0.5f, 0.5f), new Vector2(x, area.center.y), Vector2.one * size);
             }
+            _bounds.Place(new Vector2(0.5f, 0.5f), area.center, new Vector2(total, size));
         }
     }
 

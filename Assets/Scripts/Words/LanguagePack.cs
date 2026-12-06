@@ -14,6 +14,7 @@ namespace WordsBlocks.Words
         public string DisplayName { get; }
         public IReadOnlyDictionary<char, float> LetterWeights { get; }
         public WordDictionary Words { get; }
+        public string TutorialTarget { get; }
 
         private LanguagePack(LanguageJson lang, WordsJson words)
         {
@@ -31,6 +32,7 @@ namespace WordsBlocks.Words
                     _ui[s.k] = s.v;
 
             Words = new WordDictionary(words);
+            TutorialTarget = string.IsNullOrEmpty(lang.tutorialTarget) ? null : WordDictionary.Normalize(lang.tutorialTarget);
         }
 
         /// <summary>Перевод строки интерфейса по ключу; поддерживает string.Format-аргументы.</summary>

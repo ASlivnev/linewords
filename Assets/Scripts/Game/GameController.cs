@@ -31,6 +31,12 @@ namespace WordsBlocks.Game
         private BoosterShop _shop;
         private BoosterType? _pendingBooster;
         private Wallet _wallet;
+
+        private const string TutorialDoneKey = "WordsBlocks.TutorialDone";
+        private const int TutorialColumn = 0;
+        private TutorialOverlay _tutorial;
+        private bool _tutorialActive;
+        private Rect _hudArea;
         private bool _busy;
         private bool _relayoutPending;
         private System.Random _random;
@@ -80,7 +86,9 @@ namespace WordsBlocks.Game
         {
             Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}");
             LoadSaves();
-            ShowMenu();
+            // Первый запуск — сразу обучение.
+            if (GamePlatform.Current.GetInt(TutorialDoneKey, 0) == 0) StartTutorial();
+            else ShowMenu();
         }
 
         /// <summary>Прочитать всё сохранённое: звук, кошелёк, язык.</summary>
@@ -162,13 +170,17 @@ namespace WordsBlocks.Game
             _boosters = null;
             _shop = null;
             _pendingBooster = null;
+            // Ушли из обучения любым путём (меню, пропуск, конец) — больше автоматически не показываем.
+            if (_tutorialActive) MarkTutorialDone();
+            _tutorialActive = false;
+            _tutorial = null;
         }
 
         private void ShowMenu()
         {
             ClearScreen();
             GamePlatform.Current.GameplayStop();
-            MenuScreen.Create(_root, _lang, d => StartRound(d), SwitchLanguage);
+            MenuScreen.Create(_root, _lang, d => StartRound(d), SwitchLanguage, StartTutorial);
         }
 
         private void SwitchLanguage()
@@ -181,7 +193,9 @@ namespace WordsBlocks.Game
         }
 
         /// <param name="target">null — выбрать новое слово; иначе повторить раунд с этим словом.</param>
-        private void StartRound(DifficultySettings difficulty, string target = null)
+        /// <param name="scripted">Заранее заданные первые кубики (обучение).</param>
+        private void StartRound(DifficultySettings difficulty, string target = null,
+            System.Collections.Generic.IEnumerable<(char, int)> scripted = null)
         {
             ClearScreen();
             _difficulty = difficulty;
@@ -190,7 +204,8 @@ namespace WordsBlocks.Game
             {
                 target = PickTarget(difficulty, avoid: null);
             }
-            _session = new GameSession(difficulty, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength, target, _random);
+            _session = new GameSession(difficulty, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength, target, _random,
+                scripted);
 
             _wallet.StartRound();
             _board = BoardView.Create(_root);
@@ -221,14 +236,14 @@ namespace WordsBlocks.Game
         /// <summary>Начать заново с другим целевым словом.</summary>
         private void NewWord()
         {
-            if (_session == null) return;
+            if (_session == null || _tutorialActive) return;
             AudioManager.Instance?.Play(Sfx.Click);
             StartRound(_difficulty, PickTarget(_difficulty, _session.Target));
         }
 
         private void Restart()
         {
-            if (_session == null) return;
+            if (_session == null || _tutorialActive) return;
             AudioManager.Instance?.Play(Sfx.Click);
             StartRound(_difficulty, _session.Target);
         }
@@ -253,7 +268,8 @@ namespace WordsBlocks.Game
                 // Слева колонка: кнопки, очки, цель, внизу бустеры. Справа поле.
                 var hudW = Mathf.Clamp(full.width * 0.34f, 420f, 640f);
                 var barH = Mathf.Min(BoosterBarHeight, full.height * 0.18f);
-                _hud.LayoutLandscape(new Rect(full.xMin, full.yMin + barH + Margin, hudW, full.height - barH - Margin));
+                _hudArea = new Rect(full.xMin, full.yMin + barH + Margin, hudW, full.height - barH - Margin);
+                _hud.LayoutLandscape(_hudArea);
                 _boosters.Layout(new Rect(full.xMin, full.yMin, hudW, barH));
                 boardArea = new Rect(full.xMin + hudW + Margin, full.yMin, full.width - hudW - Margin, full.height);
             }
@@ -262,7 +278,8 @@ namespace WordsBlocks.Game
                 // Сверху панель, снизу бустеры, между ними поле.
                 var hudH = Mathf.Min(PortraitHudHeight, full.height * 0.25f);
                 var barH = Mathf.Min(BoosterBarHeight, full.height * 0.1f);
-                _hud.LayoutPortrait(new Rect(full.xMin, full.yMax - hudH, full.width, hudH));
+                _hudArea = new Rect(full.xMin, full.yMax - hudH, full.width, hudH);
+                _hud.LayoutPortrait(_hudArea);
                 _boosters.Layout(new Rect(full.xMin, full.yMin, full.width, barH));
                 var top = full.yMax - hudH - Margin;
                 var bottom = full.yMin + barH + Margin;
@@ -275,6 +292,7 @@ namespace WordsBlocks.Game
             _board.SetInteractable(!_session.IsOver);
             _board.SetHint(BoosterHint());
             _boosters.Refresh(_wallet, _pendingBooster);
+            if (_tutorialActive && !_session.IsOver) _board.SetColumnHighlight(TutorialColumn);
         }
 
         private void OnWalletChanged()
@@ -286,6 +304,7 @@ namespace WordsBlocks.Game
         private void OnCellClicked(int column, int row)
         {
             if (_busy || _session == null || _session.IsOver) return;
+            if (_tutorialActive && column != TutorialColumn) return; // в обучении стреляем только в подсвеченный столбец
 
             if (_pendingBooster is BoosterType booster)
             {
@@ -301,7 +320,7 @@ namespace WordsBlocks.Game
 
         private void OnBoosterClicked(BoosterType type)
         {
-            if (_busy || _session == null || _session.IsOver) return;
+            if (_busy || _session == null || _session.IsOver || _tutorialActive) return;
             AudioManager.Instance?.Play(Sfx.Click);
 
             if (_pendingBooster == type) SetPendingBooster(null); // повторное нажатие — отмена
@@ -314,6 +333,7 @@ namespace WordsBlocks.Game
             _pendingBooster = type;
             _board.SetHint(BoosterHint());
             _boosters.Refresh(_wallet, _pendingBooster);
+            if (_tutorialActive && !_session.IsOver) _board.SetColumnHighlight(TutorialColumn);
         }
 
         private string BoosterHint()
@@ -427,8 +447,81 @@ namespace WordsBlocks.Game
             }
         }
 
+        // ---------- Обучение ----------
+
+        /// <summary>
+        /// Учебный раунд: «Лёгкая», цель — слово из language.json (tutorialTarget), первые кубики заданы
+        /// так, чтобы игрок собрал его в подсвеченном столбце сверху вниз. Потом карточки с правилами.
+        /// </summary>
+        private void StartTutorial()
+        {
+            var target = _lang.TutorialTarget;
+            if (string.IsNullOrEmpty(target))
+            {
+                MarkTutorialDone();
+                ShowMenu();
+                return;
+            }
+
+            var easy = DifficultyPresets.Easy;
+            var scripted = target.Select((ch, i) => (ch, i % easy.ColorCount)).ToList();
+            StartRound(easy, target, scripted);
+            _tutorialActive = true;
+            _tutorial = TutorialOverlay.Create(_root, _lang, SkipTutorial);
+            _board.SetColumnHighlight(TutorialColumn);
+            StartCoroutine(TutorialIntro(target));
+        }
+
+        private IEnumerator TutorialIntro(string target)
+        {
+            yield return _tutorial.ShowCard(_lang.Tr("tut_goal", target), _hud.TargetPanel, _lang.Tr("tut_next"));
+            _tutorial.ShowHint(_lang.Tr("tut_shoot", target), () => _hudArea);
+        }
+
+        private IEnumerator TutorialOutro()
+        {
+            _board.SetColumnHighlight(-1);
+            var steps = new (string key, RectTransform highlight)[]
+            {
+                ("tut_word_done", null),
+                ("tut_directions", null),
+                ("tut_same", null),
+                ("tut_boosters", _boosters.Bounds),
+                ("tut_lose", null),
+            };
+            for (var i = 0; i < steps.Length; i++)
+            {
+                var last = i == steps.Length - 1;
+                yield return _tutorial.ShowCard(_lang.Tr(steps[i].key), steps[i].highlight,
+                    _lang.Tr(last ? "tut_play" : "tut_next"));
+            }
+            FinishTutorial();
+        }
+
+        private void FinishTutorial()
+        {
+            MarkTutorialDone();
+            _tutorialActive = false;
+            StartRound(DifficultyPresets.Easy);
+        }
+
+        private void SkipTutorial()
+        {
+            MarkTutorialDone();
+            _tutorialActive = false;
+            ShowMenu();
+        }
+
+        private static void MarkTutorialDone() => GamePlatform.Current.SetInt(TutorialDoneKey, 1);
+
         private void ShowResult()
         {
+            if (_tutorialActive)
+            {
+                StartCoroutine(TutorialOutro());
+                return;
+            }
+
             var won = _session.IsWon;
             var target = _session.Target;
             var title = _lang.Tr(won ? "win_title" : "lose_title");

@@ -32,6 +32,9 @@ namespace WordsBlocks.Words
         public string name;
         public LetterWeightJson[] letters;
         public UiStringJson[] ui;
+
+        /// <summary>Слово для обучения: по пути к нему не должно случайно складываться других слов.</summary>
+        public string tutorialTarget;
     }
 
     [Serializable]

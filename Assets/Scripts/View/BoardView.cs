@@ -16,6 +16,7 @@ namespace WordsBlocks.View
 
         private readonly Dictionary<int, BlockView> _views = new Dictionary<int, BlockView>();
         private BoardInput _input;
+        private int _highlightColumn = -1;
         private Text _hint;
         private readonly List<Image> _columnHints = new List<Image>();
 
@@ -38,6 +39,7 @@ namespace WordsBlocks.View
             UiFactory.DestroyChildren(transform);
             _views.Clear();
             _columnHints.Clear();
+            _highlightColumn = -1;
             _columns = columns;
             _rows = rows;
 
@@ -141,6 +143,22 @@ namespace WordsBlocks.View
         public void SetInteractable(bool value)
         {
             if (_input != null) _input.Interactable = value;
+        }
+
+        /// <summary>Пульсирующая подсветка столбца (обучение); -1 — выключить.</summary>
+        public void SetColumnHighlight(int col)
+        {
+            if (_highlightColumn >= 0 && _highlightColumn < _columnHints.Count)
+                _columnHints[_highlightColumn].color = new Color(1f, 1f, 1f, 0f);
+            _highlightColumn = col;
+        }
+
+        private void Update()
+        {
+            if (_highlightColumn < 0 || _highlightColumn >= _columnHints.Count) return;
+            var a = 0.18f + 0.14f * Mathf.Sin(Time.unscaledTime * 5f);
+            var c = Palette.Accent;
+            _columnHints[_highlightColumn].color = new Color(c.r, c.g, c.b, a);
         }
 
         public void SetColumnBlocked(int col, bool blocked) =>

@@ -10,6 +10,7 @@ namespace WordsBlocks.View
     {
         private static Font _font;
         private static Sprite _rounded;
+        private static Sprite _outline;
 
         // Встроенный динамический шрифт: кириллицу берёт из системных шрифтов.
         // Для релиза заменить на свой шрифт / TextMeshPro с кириллическим атласом.
@@ -43,6 +44,35 @@ namespace WordsBlocks.View
                 _rounded = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
                     SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
                 return _rounded;
+            }
+        }
+
+        /// <summary>Скруглённая рамка (только контур) 64x64 с 9-slice — для подсветки элементов.</summary>
+        public static Sprite OutlineSprite
+        {
+            get
+            {
+                if (_outline != null) return _outline;
+                const int size = 64;
+                const float radius = 18f;
+                const float thickness = 6f;
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                var pixels = new Color32[size * size];
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var cx = Mathf.Clamp(x + 0.5f, radius, size - radius);
+                    var cy = Mathf.Clamp(y + 0.5f, radius, size - radius);
+                    var d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(cx, cy));
+                    var outer = Mathf.Clamp01(radius - d + 0.5f);
+                    var inner = Mathf.Clamp01(radius - thickness - d + 0.5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)((outer - inner) * 255));
+                }
+                tex.SetPixels32(pixels);
+                tex.Apply();
+                _outline = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+                    SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+                return _outline;
             }
         }
 

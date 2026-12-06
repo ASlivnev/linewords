@@ -349,6 +349,19 @@ namespace WordsBlocks.Tests
         }
 
         [Test]
+        public void Session_ScriptedBlocks_ComeFirst()
+        {
+            var s = new GameSession(DifficultyPresets.Easy, new SetLookup(), new Dictionary<char, float> { { 'Ж', 1f } }, 6,
+                "ЖУКИ", new System.Random(1), new[] { ('А', 0), ('Б', 1) });
+            Assert.AreEqual('А', s.Next.Letter);
+            s.Shoot(0);
+            Assert.AreEqual('Б', s.Next.Letter);
+            Assert.AreEqual(1, s.Next.Color);
+            s.Shoot(0);
+            Assert.AreEqual('Ж', s.Next.Letter); // дальше — обычный генератор
+        }
+
+        [Test]
         public void TargetDeck_NoRepeatsUntilExhausted()
         {
             var pool = new[] { "КОРА", "ВОДА", "РЕКА", "ЛИСА", "ОКНО" };
@@ -389,6 +402,28 @@ namespace WordsBlocks.Tests
             foreach (var d in DifficultyPresets.All)
                 Assert.IsNotNull(pack.Words.PickTarget(d.TargetMinLength, d.TargetMaxLength, new System.Random(1)), d.Id);
             Debug.Log($"ru: {pack.Words.Count} words, {pack.Words.Targets.Count} targets");
+        }
+
+        /// <summary>Учебное слово собирается ровно последним выстрелом, по пути ничего не исчезает.</summary>
+        [TestCase("ru")]
+        [TestCase("en")]
+        public void TutorialWord_BuildsCleanly(string code)
+        {
+            var pack = LanguagePack.Load(code);
+            var target = pack.TutorialTarget;
+            Assert.IsNotNull(target);
+            Assert.IsTrue(pack.Words.Contains(target), "tutorial word must have a definition");
+            var easy = DifficultyPresets.Easy;
+            var scripted = target.Select((ch, i) => (ch, i % easy.ColorCount)).ToList();
+            var s = new GameSession(easy, pack.Words, pack.LetterWeights, pack.Words.MaxLength, target,
+                new System.Random(1), scripted);
+            for (var i = 0; i < target.Length; i++)
+            {
+                var res = s.Shoot(0);
+                var last = i == target.Length - 1;
+                Assert.AreEqual(last, res.Won, $"shot {i}");
+                if (!last) Assert.IsEmpty(res.Steps, $"unexpected match after shot {i}");
+            }
         }
 
         [Test]

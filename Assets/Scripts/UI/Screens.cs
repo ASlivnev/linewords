@@ -93,6 +93,9 @@ namespace WordsBlocks.UI
 
         public void SetScore(int score) => _score.text = _lang.Tr("score", score);
 
+        /// <summary>Панель цели — для подсветки в обучении.</summary>
+        public RectTransform TargetPanel => _targetPanel;
+
         /// <summary>Портрет: полоса сверху. area — прямоугольник в координатах родителя (от центра).</summary>
         public void LayoutPortrait(Rect area)
         {
@@ -206,7 +209,7 @@ namespace WordsBlocks.UI
     public sealed class MenuScreen : MonoBehaviour
     {
         public static MenuScreen Create(Transform parent, LanguagePack lang, Action<DifficultySettings> onPlay,
-            Action onSwitchLanguage)
+            Action onSwitchLanguage, Action onHowToPlay)
         {
             var root = UiFactory.Rect("Menu", parent).Stretch();
             var menu = root.gameObject.AddComponent<MenuScreen>();
@@ -237,10 +240,17 @@ namespace WordsBlocks.UI
                 y -= 190f;
             }
 
+            UiFactory.Button("HowToPlay", box, lang.Tr("how_to_play"), Palette.ButtonAlt, 40, () =>
+                {
+                    AudioManager.Instance?.Play(Sfx.Click);
+                    onHowToPlay();
+                })
+                .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 20f), new Vector2(560f, 100f));
+
             if (LanguageRegistry.Available.Count > 1)
                 UiFactory.Button("Language", box, lang.Tr("language", lang.DisplayName), Palette.ButtonAlt, 40,
                         () => onSwitchLanguage())
-                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 20f), new Vector2(560f, 100f));
+                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 140f), new Vector2(560f, 100f));
 
             UiFactory.Text("Credits", box, lang.Tr("credits"), 26, Palette.TextDim)
                 .rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1000f, 60f));

@@ -35,6 +35,7 @@ namespace WordsBlocks.Core
         private readonly LetterGenerator _letters;
         private readonly Random _random;
         private readonly MatchRules _rules;
+        private readonly Queue<(char letter, int color)> _scripted = new Queue<(char, int)>();
         private int _nextId;
 
         public DifficultySettings Settings { get; }
@@ -47,9 +48,13 @@ namespace WordsBlocks.Core
         public bool IsLost { get; private set; }
         public bool IsOver => IsWon || IsLost;
 
+        /// <param name="scripted">Заранее заданные первые кубики (обучение); дальше — случайные.</param>
         public GameSession(DifficultySettings settings, IWordLookup words, IReadOnlyDictionary<char, float> letterWeights,
-            int maxWordLength, string target, Random random)
+            int maxWordLength, string target, Random random, IEnumerable<(char letter, int color)> scripted = null)
         {
+            if (scripted != null)
+                foreach (var b in scripted) _scripted.Enqueue(b);
+
             Settings = settings;
             _words = words;
             _random = random;
@@ -174,6 +179,14 @@ namespace WordsBlocks.Core
             return score;
         }
 
-        private Block CreateBlock() => new Block(_nextId++, _letters.Next(), _random.Next(Settings.ColorCount));
+        private Block CreateBlock()
+        {
+            if (_scripted.Count > 0)
+            {
+                var (letter, color) = _scripted.Dequeue();
+                return new Block(_nextId++, letter, color);
+            }
+            return new Block(_nextId++, _letters.Next(), _random.Next(Settings.ColorCount));
+        }
     }
 }
