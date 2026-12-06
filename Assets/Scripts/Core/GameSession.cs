@@ -54,6 +54,8 @@ namespace WordsBlocks.Core
                 MinWordLength = settings.MinWordLength,
                 MaxWordLength = Math.Min(maxWordLength, Math.Max(settings.Columns, settings.Rows)),
                 SameInRowToClear = settings.SameInRowToClear,
+                ReadBottomToTop = settings.ReadBottomToTop,
+                ReadRightToLeft = settings.ReadRightToLeft,
             };
             _letters = new LetterGenerator(letterWeights, random, settings.TargetLetterBoost, settings.TargetLetterChance);
             _letters.SetTarget(target);

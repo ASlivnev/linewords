@@ -18,6 +18,12 @@ namespace WordsBlocks.Core
         /// <summary>Сколько одинаковых цветов / букв подряд нужно, чтобы кубики исчезли.</summary>
         public int SameInRowToClear;
 
+        /// <summary>Читать слова по вертикали ещё и снизу вверх.</summary>
+        public bool ReadBottomToTop = true;
+
+        /// <summary>Читать слова по горизонтали ещё и справа налево.</summary>
+        public bool ReadRightToLeft;
+
         public int ColorCount;
 
         /// <summary>Длина целевого слова раунда.</summary>

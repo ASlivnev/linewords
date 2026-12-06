@@ -87,6 +87,48 @@ namespace WordsBlocks.Tests
         }
 
         [Test]
+        public void FindsVerticalWord_BottomToTop()
+        {
+            var g = new GridModel(4, 6);
+            g[0, 0] = B('Ф', 0);
+            g[0, 1] = B('Е', 1);
+            g[0, 2] = B('Ш', 2);
+            var m = MatchFinder.Find(g, new SetLookup("ШЕФ"), Rules);
+            Assert.AreEqual("ШЕФ", m.Single().Word);
+            CollectionAssert.AreEqual(new[] { 2, 1, 0 }, m[0].Cells.Select(c => c.Row));
+        }
+
+        [Test]
+        public void BottomToTop_CanBeDisabled()
+        {
+            var g = new GridModel(4, 6);
+            g[0, 0] = B('Ф', 0);
+            g[0, 1] = B('Е', 1);
+            g[0, 2] = B('Ш', 2);
+            var rules = new MatchRules { MinWordLength = 3, MaxWordLength = 6, SameInRowToClear = 4, ReadBottomToTop = false };
+            Assert.IsEmpty(MatchFinder.Find(g, new SetLookup("ШЕФ"), rules));
+        }
+
+        [Test]
+        public void Horizontal_RightToLeftOffByDefault()
+        {
+            var g = new GridModel(4, 6);
+            FillRow(g, 0, "ФЕШ");
+            Assert.IsEmpty(MatchFinder.Find(g, new SetLookup("ШЕФ"), Rules));
+        }
+
+        [Test]
+        public void ForwardWinsOverReversedOfSameLength()
+        {
+            var g = new GridModel(4, 6);
+            g[1, 0] = B('Д', 0);
+            g[1, 1] = B('О', 1);
+            g[1, 2] = B('М', 2);
+            var m = MatchFinder.Find(g, new SetLookup("ДОМ", "МОД"), Rules);
+            Assert.AreEqual("ДОМ", m.Single().Word);
+        }
+
+        [Test]
         public void PrefersLongestWord()
         {
             var g = new GridModel(4, 6);

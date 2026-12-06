@@ -38,10 +38,17 @@ namespace WordsBlocks.Core
         public int MinWordLength = 3;
         public int MaxWordLength = 6;
         public int SameInRowToClear = 4;
+
+        /// <summary>По горизонтали слова читаются ещё и справа налево.</summary>
+        public bool ReadRightToLeft;
+
+        /// <summary>По вертикали слова читаются ещё и снизу вверх.</summary>
+        public bool ReadBottomToTop = true;
     }
 
     /// <summary>
-    /// Ищет совпадения по горизонтали (слева направо) и вертикали (сверху вниз):
+    /// Ищет совпадения по горизонтали (слева направо, опционально справа налево)
+    /// и вертикали (сверху вниз, опционально снизу вверх):
     /// слова из словаря, N одинаковых цветов подряд, N одинаковых букв подряд.
     /// </summary>
     public static class MatchFinder
@@ -55,21 +62,21 @@ namespace WordsBlocks.Core
             {
                 line.Clear();
                 for (var c = 0; c < grid.Columns; c++) line.Add(new CellPos(c, r));
-                ScanLine(grid, line, words, rules, target, result);
+                ScanLine(grid, line, words, rules, target, rules.ReadRightToLeft, result);
             }
 
             for (var c = 0; c < grid.Columns; c++)
             {
                 line.Clear();
                 for (var r = 0; r < grid.Rows; r++) line.Add(new CellPos(c, r));
-                ScanLine(grid, line, words, rules, target, result);
+                ScanLine(grid, line, words, rules, target, rules.ReadBottomToTop, result);
             }
 
             return result;
         }
 
         private static void ScanLine(GridModel grid, List<CellPos> line, IWordLookup words, MatchRules rules,
-            string target, List<Match> result)
+            string target, bool reversible, List<Match> result)
         {
             // Делим линию на непрерывные отрезки из кубиков.
             var start = 0;
@@ -86,7 +93,7 @@ namespace WordsBlocks.Core
                 var segment = line.GetRange(start, end - start);
                 FindRuns(grid, segment, rules, MatchKind.Color, result);
                 FindRuns(grid, segment, rules, MatchKind.Letter, result);
-                FindWords(grid, segment, words, rules, target, result);
+                FindWords(grid, segment, words, rules, target, reversible, result);
                 start = end;
             }
         }
@@ -113,39 +120,48 @@ namespace WordsBlocks.Core
             public int Start;
             public int Length;
             public bool IsTarget;
+            public bool Reversed;
+            public string Word;
         }
 
         private static void FindWords(GridModel grid, List<CellPos> segment, IWordLookup words, MatchRules rules,
-            string target, List<Match> result)
+            string target, bool reversible, List<Match> result)
         {
             if (segment.Count < rules.MinWordLength) return;
 
             var sb = new StringBuilder(segment.Count);
             foreach (var p in segment) sb.Append(grid[p].Letter);
             var text = sb.ToString();
+            var n = text.Length;
 
             var candidates = new List<Candidate>();
-            var maxLen = System.Math.Min(rules.MaxWordLength, text.Length);
+            var maxLen = System.Math.Min(rules.MaxWordLength, n);
             for (var len = rules.MinWordLength; len <= maxLen; len++)
-            for (var s = 0; s + len <= text.Length; s++)
+            for (var s = 0; s + len <= n; s++)
             {
-                var w = text.Substring(s, len);
+                TryAdd(text.Substring(s, len), s, len, false);
+                if (reversible) TryAdd(Reverse(text.Substring(s, len)), s, len, true);
+            }
+
+            void TryAdd(string w, int start, int len, bool reversed)
+            {
                 var isTarget = target != null && w == target;
                 if (isTarget || words.Contains(w))
-                    candidates.Add(new Candidate { Start = s, Length = len, IsTarget = isTarget });
+                    candidates.Add(new Candidate { Start = start, Length = len, IsTarget = isTarget, Reversed = reversed, Word = w });
             }
 
             if (candidates.Count == 0) return;
 
-            // Приоритет: целевое слово, затем длинное, затем левее/выше. Слова не перекрываются.
+            // Приоритет: целевое слово, длинное, прямое направление, левее/выше. Слова не перекрываются.
             candidates.Sort((a, b) =>
             {
                 if (a.IsTarget != b.IsTarget) return a.IsTarget ? -1 : 1;
                 if (a.Length != b.Length) return b.Length - a.Length;
+                if (a.Reversed != b.Reversed) return a.Reversed ? 1 : -1;
                 return a.Start - b.Start;
             });
 
-            var used = new bool[text.Length];
+            var used = new bool[n];
             foreach (var cand in candidates)
             {
                 var free = true;
@@ -154,9 +170,17 @@ namespace WordsBlocks.Core
                 if (!free) continue;
 
                 for (var k = cand.Start; k < cand.Start + cand.Length; k++) used[k] = true;
-                result.Add(new Match(MatchKind.Word, segment.GetRange(cand.Start, cand.Length),
-                    text.Substring(cand.Start, cand.Length)));
+                var cells = segment.GetRange(cand.Start, cand.Length);
+                if (cand.Reversed) cells.Reverse(); // клетки в порядке чтения слова
+                result.Add(new Match(MatchKind.Word, cells, cand.Word));
             }
+        }
+
+        private static string Reverse(string s)
+        {
+            var arr = s.ToCharArray();
+            System.Array.Reverse(arr);
+            return new string(arr);
         }
     }
 }
