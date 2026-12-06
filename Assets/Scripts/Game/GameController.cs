@@ -619,12 +619,14 @@ namespace WordsBlocks.Game
             if (_session.Solved <= _bestWords) return;
             _bestWords = _session.Solved;
             GamePlatform.Current.SetInt(BestWordsKey(_difficulty), _bestWords);
-            // Конфетти на площадке — один раз за игру, когда побит прежний (ненулевой) рекорд.
-            if (!_recordCelebrated && _bestAtGameStart > 0)
-            {
-                _recordCelebrated = true;
-                GamePlatform.Current.HappyTime();
-            }
+
+            // Рекорд побит — конфетти один раз за игру, в момент, когда счёт превысил прежний рекорд.
+            if (_recordCelebrated) return;
+            _recordCelebrated = true;
+            Confetti.Burst(_screen.transform, _lang.Tr("new_record")); // поверх всего экрана, даже экрана проигрыша
+            AudioManager.Instance?.Play(Sfx.Word);
+            // Праздник на стороне площадки (CrazyGames) — только если был настоящий прежний рекорд.
+            if (_bestAtGameStart > 0) GamePlatform.Current.HappyTime();
         }
 
         /// <summary>Экран конца игры (поле заполнено): собрано слов, рекорд, очки.</summary>
