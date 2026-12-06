@@ -15,6 +15,9 @@ namespace WordsBlocks.Audio
         Lose,
         Click,
         Booster,
+        HammerHit,
+        ArrowWhoosh,
+        CannonBoom,
     }
 
     /// <summary>Фоновая музыка + звуки. Состояние «без звука» сохраняется между запусками.</summary>
@@ -58,6 +61,9 @@ namespace WordsBlocks.Audio
             _clips[(int)Sfx.Shot] = Clip("shot", Synth.Blip(420f, 820f, 0.09f, 0.35f));
             _clips[(int)Sfx.Click] = Clip("click", Synth.Blip(700f, 900f, 0.05f, 0.25f));
             _clips[(int)Sfx.Booster] = Clip("booster", Synth.Blip(520f, 140f, 0.22f, 0.45f));
+            _clips[(int)Sfx.HammerHit] = Clip("hammer", Synth.Noise(0.18f, 0.9f, 0.25f, 0.05f, 0.02f, 110f, 3));
+            _clips[(int)Sfx.ArrowWhoosh] = Clip("arrow", Synth.Noise(0.45f, 0.5f, 0.05f, 0.45f, 0.6f, 0f, 5));
+            _clips[(int)Sfx.CannonBoom] = Clip("cannon", Synth.Noise(0.55f, 1f, 0.35f, 0.02f, 0.01f, 70f, 7));
             _clips[(int)Sfx.Clear] = Clip("clear", Synth.Notes(new[] { 76, 83 }, 0.07f, 0.25f, 0.25f));
             _clips[(int)Sfx.Word] = Clip("word", Synth.Notes(new[] { 72, 76, 79, 84 }, 0.08f, 0.35f, 0.22f));
             _clips[(int)Sfx.Win] = Clip("win", Synth.Notes(new[] { 72, 76, 79, 84, 88, 91 }, 0.1f, 0.5f, 0.22f));

@@ -232,6 +232,186 @@ namespace WordsBlocks.View
             foreach (var v in list) if (v) Destroy(v.gameObject);
         }
 
+        // ---------- Анимации бустеров ----------
+
+        /// <summary>Молоток: появляется над плиткой, замахивается и бьёт; плитка разлетается, поле вздрагивает.</summary>
+        public IEnumerator AnimateHammer(CellPos target, List<Block> removed, Action onImpact)
+        {
+            var cellPos = CellPosition(target.Col, target.Row);
+            var size = _cell * 1.3f;
+            // Пивот у конца рукояти; бойок смотрит из пивота под углом 45° + поворот.
+            var hammer = UiFactory.Image("Hammer", _blocksRoot, new Color(0.92f, 0.9f, 0.86f), false);
+            hammer.sprite = Icons.Hammer;
+            var rt = hammer.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.15f, 0.15f);
+            rt.sizeDelta = Vector2.one * size;
+            // Рукоять справа снизу от плитки, чтобы в конце удара (поворот 90°) бойок пришёлся точно в плитку.
+            var reach = size * 0.76f;
+            rt.anchoredPosition = cellPos + new Vector2(0.7071f, -0.7071f) * reach;
+            AddShadow(hammer);
+
+            yield return Tween.Run(0.12f, k =>
+            {
+                rt.localScale = Vector3.one * k;
+                rt.localEulerAngles = new Vector3(0f, 0f, 20f);
+            }, Tween.EaseOutBack);
+            yield return Tween.Run(0.14f, k => rt.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(20f, -10f, k)));
+            yield return Tween.Run(0.09f, k => rt.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(-10f, 90f, k)),
+                Tween.EaseInCubic);
+
+            onImpact?.Invoke();
+            StartCoroutine(Shake(_blocksRoot, _cell * 0.06f, 0.18f));
+            foreach (var b in removed) StartCoroutine(Pop(b, true));
+            yield return Tween.Run(0.08f, k => rt.localEulerAngles = new Vector3(0f, 0f, Mathf.Lerp(90f, 75f, k)));
+            yield return Tween.Run(0.18f, k => hammer.color = new Color(0.92f, 0.9f, 0.86f, 1f - k));
+            Destroy(hammer.gameObject);
+            yield return new WaitForSeconds(0.05f);
+        }
+
+        /// <summary>Стрела: пролетает строку слева направо, плитки лопаются по мере пролёта.</summary>
+        public IEnumerator AnimateArrow(int row, List<Block> removed)
+        {
+            var y = CellPosition(0, row).y;
+            var size = _cell * 1.1f;
+            var arrow = UiFactory.Image("Arrow", _blocksRoot, Palette.Accent, false);
+            arrow.sprite = Icons.Arrow;
+            var rt = arrow.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = Vector2.one * size;
+            AddShadow(arrow);
+
+            var fromX = -(_columns * 0.5f + 1f) * _cell;
+            var toX = (_columns * 0.5f + 1f) * _cell;
+            var pending = new List<Block>(removed);
+            yield return Tween.Run(0.45f, k =>
+            {
+                var x = Mathf.Lerp(fromX, toX, k);
+                rt.anchoredPosition = new Vector2(x, y + Mathf.Sin(k * Mathf.PI * 3f) * _cell * 0.03f);
+                // Остриё — правый край стрелы.
+                var tip = x + size * 0.45f;
+                for (var i = pending.Count - 1; i >= 0; i--)
+                {
+                    if (!_views.TryGetValue(pending[i].Id, out var v) || v.Rect.anchoredPosition.x > tip) continue;
+                    StartCoroutine(Pop(pending[i], false));
+                    pending.RemoveAt(i);
+                }
+            }, x => x);
+            foreach (var b in pending) StartCoroutine(Pop(b, false));
+            Destroy(arrow.gameObject);
+            yield return new WaitForSeconds(0.15f);
+        }
+
+        /// <summary>Пушка: появляется под столбцом, стреляет с отдачей; ядро летит вверх и выбивает плитки.</summary>
+        public IEnumerator AnimateCannon(int col, List<Block> removed, Action onFire)
+        {
+            var x = CellPosition(col, 0).x;
+            var cannon = UiFactory.Image("Cannon", _blocksRoot, new Color(0.75f, 0.78f, 0.86f), false);
+            cannon.sprite = Icons.Cannon;
+            var crt = cannon.rectTransform;
+            crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
+            crt.sizeDelta = Vector2.one * _cell * 1.1f;
+            var basePos = new Vector2(x, _shooterY);
+            crt.anchoredPosition = basePos;
+            AddShadow(cannon);
+            if (_nextPreview != null) _nextPreview.gameObject.SetActive(false);
+
+            yield return Tween.Scale(crt, 0f, 1f, 0.15f, Tween.EaseOutBack);
+            yield return new WaitForSeconds(0.08f);
+
+            // Выстрел: вспышка у дула, отдача вниз.
+            onFire?.Invoke();
+            var muzzle = basePos + new Vector2(0f, _cell * 0.5f);
+            var flash = UiFactory.Image("Flash", _blocksRoot, new Color(1f, 0.85f, 0.4f, 0.9f), false);
+            flash.sprite = Icons.Ball;
+            flash.rectTransform.anchorMin = flash.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            flash.rectTransform.anchoredPosition = muzzle;
+            flash.rectTransform.sizeDelta = Vector2.one * _cell * 0.7f;
+            StartCoroutine(FadeOut(flash, 0.2f, 1.6f));
+            StartCoroutine(Tween.Run(0.25f, k =>
+                crt.anchoredPosition = basePos - new Vector2(0f, _cell * 0.2f * Mathf.Sin(k * Mathf.PI))));
+            StartCoroutine(Shake(_blocksRoot, _cell * 0.05f, 0.2f));
+
+            var ball = UiFactory.Image("Ball", _blocksRoot, new Color(0.18f, 0.18f, 0.22f), false);
+            ball.sprite = Icons.Ball;
+            var brt = ball.rectTransform;
+            brt.anchorMin = brt.anchorMax = new Vector2(0.5f, 0.5f);
+            brt.sizeDelta = Vector2.one * _cell * 0.42f;
+            AddShadow(ball);
+
+            var fromY = muzzle.y;
+            var toY = (_rows * 0.5f + 0.8f) * _cell;
+            var pending = new List<Block>(removed);
+            yield return Tween.Run(0.4f, k =>
+            {
+                var y = Mathf.Lerp(fromY, toY, k);
+                brt.anchoredPosition = new Vector2(x, y);
+                for (var i = pending.Count - 1; i >= 0; i--)
+                {
+                    if (!_views.TryGetValue(pending[i].Id, out var v) || v.Rect.anchoredPosition.y > y) continue;
+                    StartCoroutine(Pop(pending[i], true));
+                    pending.RemoveAt(i);
+                }
+            }, Tween.EaseInCubic);
+            foreach (var b in pending) StartCoroutine(Pop(b, true));
+            StartCoroutine(FadeOut(ball, 0.15f, 1.5f));
+            yield return Tween.Scale(crt, 1f, 0f, 0.15f, Tween.EaseInCubic);
+            Destroy(cannon.gameObject);
+            if (_nextPreview != null && !(_hint != null && _hint.gameObject.activeSelf))
+                _nextPreview.gameObject.SetActive(true);
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        /// <summary>Плитка «лопается»: вспышка, рост и исчезновение; при burst — ещё и встряска.</summary>
+        private IEnumerator Pop(Block block, bool burst)
+        {
+            if (!_views.TryGetValue(block.Id, out var view)) yield break;
+            _views.Remove(block.Id);
+            view.SetHighlight(true);
+            if (burst) yield return Shake(view.Rect, _cell * 0.08f, 0.08f);
+            yield return Tween.Run(0.16f, k =>
+            {
+                if (!view) return;
+                var s = k < 0.4f ? Mathf.Lerp(1f, 1.3f, k / 0.4f) : Mathf.Lerp(1.3f, 0f, (k - 0.4f) / 0.6f);
+                view.transform.localScale = Vector3.one * s;
+            }, x => x);
+            if (view) Destroy(view.gameObject);
+        }
+
+        private static IEnumerator Shake(RectTransform rt, float amplitude, float duration)
+        {
+            var origin = rt.anchoredPosition;
+            for (var t = 0f; t < duration; t += Time.deltaTime)
+            {
+                if (!rt) yield break;
+                var damp = 1f - t / duration;
+                rt.anchoredPosition = origin + UnityEngine.Random.insideUnitCircle * amplitude * damp;
+                yield return null;
+            }
+            if (rt) rt.anchoredPosition = origin;
+        }
+
+        private static IEnumerator FadeOut(Image img, float duration, float grow)
+        {
+            var c = img.color;
+            var rt = img.rectTransform;
+            var size = rt.sizeDelta;
+            yield return Tween.Run(duration, k =>
+            {
+                if (!img) return;
+                img.color = new Color(c.r, c.g, c.b, c.a * (1f - k));
+                rt.sizeDelta = size * Mathf.Lerp(1f, grow, k);
+            }, x => x);
+            if (img) Destroy(img.gameObject);
+        }
+
+        private static void AddShadow(Image img)
+        {
+            var shadow = img.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.4f);
+            shadow.effectDistance = new Vector2(4f, -6f);
+        }
+
         public IEnumerator AnimateMoves(List<BlockMove> moves)
         {
             if (moves.Count == 0) yield break;

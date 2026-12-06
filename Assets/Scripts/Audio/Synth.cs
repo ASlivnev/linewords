@@ -169,6 +169,35 @@ namespace WordsBlocks.Audio
             return buf;
         }
 
+        /// <summary>
+        /// Шумовой звук с фильтром: удар (короткий, низкий), свист (высокий, нарастающий), выстрел (громкий, с низким «бум»).
+        /// cutoffFrom/To — частота среза фильтра (0..1, доля), boomHz — частота низкого тона (0 — без него).
+        /// </summary>
+        public static float[] Noise(float duration, float amp, float cutoffFrom, float cutoffTo, float attack,
+            float boomHz = 0f, int seed = 1)
+        {
+            var len = (int)(duration * SampleRate);
+            var buf = new float[len];
+            var rnd = new Random(seed);
+            var lp = 0f;
+            var phase = 0f;
+            for (var i = 0; i < len; i++)
+            {
+                var k = i / (float)len;
+                var env = Math.Min(1f, k / Math.Max(attack, 0.001f)) * (1f - k) * (1f - k);
+                var cutoff = cutoffFrom + (cutoffTo - cutoffFrom) * k;
+                lp += ((float)rnd.NextDouble() * 2f - 1f - lp) * cutoff;
+                var x = lp;
+                if (boomHz > 0f)
+                {
+                    phase += TwoPi * boomHz * (1f - 0.5f * k) / SampleRate;
+                    x = x * 0.6f + MathF.Sin(phase) * 0.8f;
+                }
+                buf[i] = amp * env * x;
+            }
+            return buf;
+        }
+
         /// <summary>Короткий «блип» с повышением тона — выстрел.</summary>
         public static float[] Blip(float fromHz, float toHz, float duration, float amp)
         {

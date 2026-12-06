@@ -408,9 +408,21 @@ namespace WordsBlocks.Game
             {
                 if (step.IsBooster)
                 {
-                    audio?.Play(Sfx.Booster);
-                    yield return _board.AnimateHighlight(step.Removed);
-                    yield return _board.AnimateRemove(step.Removed);
+                    switch (result.Booster)
+                    {
+                        case BoosterType.Hammer:
+                            yield return _board.AnimateHammer(result.Landed, step.Removed,
+                                () => audio?.Play(Sfx.HammerHit));
+                            break;
+                        case BoosterType.Row:
+                            audio?.Play(Sfx.ArrowWhoosh);
+                            yield return _board.AnimateArrow(result.Landed.Row, step.Removed);
+                            break;
+                        default:
+                            yield return _board.AnimateCannon(result.Landed.Col, step.Removed,
+                                () => audio?.Play(Sfx.CannonBoom));
+                            break;
+                    }
                     yield return _board.AnimateMoves(step.Moves);
                     continue;
                 }

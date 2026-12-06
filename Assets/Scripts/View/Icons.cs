@@ -23,6 +23,9 @@ namespace WordsBlocks.View
         public static Sprite Hammer => _hammer != null ? _hammer : _hammer = Draw(HammerShape);
         public static Sprite Arrow => _arrow != null ? _arrow : _arrow = Draw(ArrowShape);
         public static Sprite Cannon => _cannon != null ? _cannon : _cannon = Draw(CannonShape);
+        public static Sprite Ball => _ball != null ? _ball : _ball = Draw(p => Vector2.Distance(p, new Vector2(64f, 64f)) <= 56f);
+
+        private static Sprite _ball;
 
         // Молоток: рукоять по диагонали и бойок поперёк неё.
         private static bool HammerShape(Vector2 p)
