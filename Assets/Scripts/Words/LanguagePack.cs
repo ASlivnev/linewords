@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using WordsBlocks.Platform;
 
 namespace WordsBlocks.Words
 {
@@ -79,10 +80,10 @@ namespace WordsBlocks.Words
         {
             get
             {
-                var saved = PlayerPrefs.GetString(PrefKey, Manifest.defaultLanguage);
+                var saved = GamePlatform.Current.GetString(PrefKey, Manifest.defaultLanguage);
                 return Array.IndexOf(Manifest.languages, saved) >= 0 ? saved : Manifest.defaultLanguage;
             }
-            set => PlayerPrefs.SetString(PrefKey, value);
+            set => GamePlatform.Current.SetString(PrefKey, value);
         }
     }
 }

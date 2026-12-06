@@ -5,6 +5,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using WordsBlocks.Audio;
 using WordsBlocks.Core;
+using WordsBlocks.Platform;
 using WordsBlocks.UI;
 using WordsBlocks.View;
 using WordsBlocks.Words;
@@ -61,6 +62,19 @@ namespace WordsBlocks.Game
                 es.transform.SetParent(transform, false);
             }
 
+        }
+
+        private void Start()
+        {
+            // SDK площадки инициализируем здесь, а не в RuntimeInitializeOnLoadMethod (требование CrazyGames).
+            // Сохранения (язык, звук, история слов) читаются только после инициализации.
+            GamePlatform.Current.Init(OnPlatformReady);
+        }
+
+        private void OnPlatformReady()
+        {
+            Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}");
+            AudioManager.Instance.LoadSettings();
             LoadLanguage(LanguageRegistry.Current);
             ShowMenu();
         }
@@ -94,6 +108,7 @@ namespace WordsBlocks.Game
         private void ShowMenu()
         {
             ClearScreen();
+            GamePlatform.Current.GameplayStop();
             MenuScreen.Create(_root, _lang, d => StartRound(d), SwitchLanguage);
         }
 
@@ -125,6 +140,7 @@ namespace WordsBlocks.Game
             _popup = WordPopup.Create(_root);
 
             Relayout();
+            GamePlatform.Current.GameplayStart();
         }
 
         /// <summary>Следующее слово из «колоды»: без повторов, пока не выпадут все слова этой длины.</summary>
@@ -132,12 +148,11 @@ namespace WordsBlocks.Game
         {
             var maxTarget = Mathf.Min(difficulty.TargetMaxLength, Mathf.Max(difficulty.Columns, difficulty.Rows));
             var key = $"WordsBlocks.UsedTargets.{_lang.Code}.{difficulty.TargetMinLength}-{maxTarget}";
-            var used = PlayerPrefs.GetString(key, "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+            var used = GamePlatform.Current.GetString(key, "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries);
 
             var deck = new TargetDeck(_lang.Words.TargetPool(difficulty.TargetMinLength, maxTarget), used, _random);
             var target = deck.Next(avoid);
-            PlayerPrefs.SetString(key, string.Join(",", deck.Used));
-            PlayerPrefs.Save();
+            GamePlatform.Current.SetString(key, string.Join(",", deck.Used));
             return target;
         }
 
@@ -251,9 +266,27 @@ namespace WordsBlocks.Game
             var text = won
                 ? _lang.Tr("win_text", target, _session.Shots, _session.Score)
                 : _lang.Tr("lose_text", target, _session.Score);
+            GamePlatform.Current.GameplayStop();
+            if (won && _difficulty.Id == DifficultyPresets.Hard.Id) GamePlatform.Current.HappyTime();
+
             // После победы — новое слово, после поражения — то же самое.
+            // Между раундами — межраундовая реклама (площадка сама решает, показывать ли её).
             ResultScreen.Create(_root, title, text, won ? Palette.Accent : Palette.BlockColor(0), _lang,
-                () => StartRound(_difficulty, won ? null : target), ShowMenu);
+                () => AfterBreak(() => StartRound(_difficulty, won ? null : target)),
+                () => AfterBreak(ShowMenu));
+        }
+
+        private bool _adInProgress;
+
+        private void AfterBreak(System.Action next)
+        {
+            if (_adInProgress) return;
+            _adInProgress = true;
+            GamePlatform.Current.ShowMidgameAd(() =>
+            {
+                _adInProgress = false;
+                next();
+            });
         }
     }
 }

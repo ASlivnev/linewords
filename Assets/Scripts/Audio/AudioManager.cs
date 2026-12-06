@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Threading.Tasks;
 using UnityEngine;
+using WordsBlocks.Platform;
 
 namespace WordsBlocks.Audio
 {
@@ -50,8 +52,6 @@ namespace WordsBlocks.Audio
             _sfx = gameObject.AddComponent<AudioSource>();
             _sfx.playOnAwake = false;
 
-            Muted = PlayerPrefs.GetInt(MutedKey, 0) == 1;
-            ApplyMute();
 
             _clips = new AudioClip[Enum.GetValues(typeof(Sfx)).Length];
             _clips[(int)Sfx.Shot] = Clip("shot", Synth.Blip(420f, 820f, 0.09f, 0.35f));
@@ -62,7 +62,35 @@ namespace WordsBlocks.Audio
             _clips[(int)Sfx.Lose] = Clip("lose", Synth.Notes(new[] { 67, 63, 60 }, 0.18f, 0.5f, 0.22f));
 
             // Музыка генерируется в фоне (≈0.5–2 с), чтобы не тормозить запуск.
-            _musicTask = Task.Run(() => Synth.Music());
+            // В WebGL потоков нет — генерируем по шагам в корутине, по аккорду за кадр.
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+                StartCoroutine(GenerateMusicOverFrames());
+            else
+                _musicTask = Task.Run(() => Synth.Music());
+        }
+
+        /// <summary>Загрузить настройки звука (после инициализации площадки — сохранения могут быть в облаке).</summary>
+        public void LoadSettings()
+        {
+            Muted = GamePlatform.Current.GetInt(MutedKey, 0) == 1;
+            ApplyMute();
+            MutedChanged?.Invoke(Muted);
+        }
+
+        private IEnumerator GenerateMusicOverFrames()
+        {
+            yield return null; // дать отрисоваться первому кадру
+            foreach (var step in Synth.MusicSteps())
+            {
+                if (step != null) StartMusic(step);
+                yield return null;
+            }
+        }
+
+        private void StartMusic(float[] data)
+        {
+            _music.clip = Clip("music", data);
+            _music.Play();
         }
 
         private void Update()
@@ -70,8 +98,7 @@ namespace WordsBlocks.Audio
             if (_musicTask == null || !_musicTask.IsCompleted) return;
             if (_musicTask.Status == TaskStatus.RanToCompletion)
             {
-                _music.clip = Clip("music", _musicTask.Result);
-                _music.Play();
+                StartMusic(_musicTask.Result);
             }
             else
             {
@@ -85,7 +112,7 @@ namespace WordsBlocks.Audio
         public void ToggleMute()
         {
             Muted = !Muted;
-            PlayerPrefs.SetInt(MutedKey, Muted ? 1 : 0);
+            GamePlatform.Current.SetInt(MutedKey, Muted ? 1 : 0);
             ApplyMute();
             MutedChanged?.Invoke(Muted);
         }

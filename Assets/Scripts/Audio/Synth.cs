@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace WordsBlocks.Audio
 {
@@ -42,6 +43,18 @@ namespace WordsBlocks.Audio
 
         /// <summary>Генерирует бесшовную петлю (~27 с при 72 BPM).</summary>
         public static float[] Music(int seed = 7)
+        {
+            float[] result = null;
+            foreach (var step in MusicSteps(seed))
+                if (step != null) result = step;
+            return result;
+        }
+
+        /// <summary>
+        /// Та же генерация по шагам: null между аккордами, последним — готовый буфер.
+        /// Нужна для WebGL, где нет потоков: можно растянуть работу на несколько кадров.
+        /// </summary>
+        public static IEnumerable<float[]> MusicSteps(int seed = 7)
         {
             const float bpm = 72f;
             const float beat = 60f / bpm;
@@ -96,6 +109,8 @@ namespace WordsBlocks.Audio
                     var vel = 0.055f + 0.02f * (float)rnd.NextDouble();
                     AddPluck(arp, total, at, Midi(note), vel, 0.45f, true);
                 }
+
+                yield return null;
             }
 
             // Эхо на арпеджио (3/4 доли), тоже с заворотом — петля остаётся бесшовной.
@@ -121,7 +136,7 @@ namespace WordsBlocks.Audio
 
             var gain = peak > 0f ? 0.55f / peak : 1f;
             for (var i = 0; i < total; i++) mix[i] *= gain;
-            return mix;
+            yield return mix;
         }
 
         private static void AddPluck(float[] buf, int total, int at, float freq, float amp, float decay, bool bell)

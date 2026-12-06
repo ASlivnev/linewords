@@ -9,4 +9,14 @@
 - Словарь: Викисловарь (CC BY-SA 4.0) через wiktextract / kaikki.org, сборка — `Tools/DictionaryBuilder/`
 - Портретная и альбомная ориентация, safe area; музыка и звуки синтезируются кодом
 
+## CrazyGames
+
+- SDK: `Assets/CrazySDK` (официальный пакет, обновлять через [UnityCrazySDK.unitypackage](https://sdk.crazygames.com/UnityCrazySDK.unitypackage)).
+- Мост: `Assets/Platforms/CrazyGames/CrazyGamesPlatform.cs` реализует `WordsBlocks.Platform.IGamePlatform`.
+  Включается сам на crazygames.com, localhost и в редакторе; на мобильных сборках используется `DefaultPlatform`.
+- Что подключено: `GameplayStart/Stop`, межраундовая реклама (midgame) на экране результата,
+  `HappyTime` при победе на сложной сложности, сохранения через модуль Data (облако для залогиненных игроков).
+- Сборка: WebGL, шаблон **CrazyGames** (Player Settings → WebGL → Resolution and Presentation → WebGL Template),
+  сжатие Brotli или Gzip.
+
 Запуск: открыть проект в Unity, сцена `Assets/Scenes/SampleScene.unity`, Play — игра собирается из кода автоматически.
