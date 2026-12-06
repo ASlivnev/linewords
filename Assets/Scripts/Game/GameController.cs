@@ -114,18 +114,34 @@ namespace WordsBlocks.Game
 
             if (target == null)
             {
-                var maxTarget = Mathf.Min(difficulty.TargetMaxLength, Mathf.Max(difficulty.Columns, difficulty.Rows));
-                target = _lang.Words.PickTarget(difficulty.TargetMinLength, maxTarget, _random);
+                target = PickTarget(difficulty, avoid: null);
             }
             _session = new GameSession(difficulty, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength, target, _random);
 
             _board = BoardView.Create(_root);
             _board.ColumnClicked += OnColumnClicked;
-            _hud = HudView.Create(_root, ShowMenu, Restart);
+            _hud = HudView.Create(_root, ShowMenu, Restart, NewWord);
             _hud.Bind(_lang, target);
             _popup = WordPopup.Create(_root);
 
             Relayout();
+        }
+
+        private string PickTarget(DifficultySettings difficulty, string avoid)
+        {
+            var maxTarget = Mathf.Min(difficulty.TargetMaxLength, Mathf.Max(difficulty.Columns, difficulty.Rows));
+            string target = null;
+            for (var attempt = 0; attempt < 10 && (target == null || target == avoid); attempt++)
+                target = _lang.Words.PickTarget(difficulty.TargetMinLength, maxTarget, _random);
+            return target;
+        }
+
+        /// <summary>Начать заново с другим целевым словом.</summary>
+        private void NewWord()
+        {
+            if (_session == null) return;
+            AudioManager.Instance?.Play(Sfx.Click);
+            StartRound(_difficulty, PickTarget(_difficulty, _session.Target));
         }
 
         private void Restart()

@@ -15,6 +15,17 @@ namespace WordsBlocks.View
         public static Sprite SoundOn => _soundOn != null ? _soundOn : _soundOn = Draw(p => Speaker(p) || Waves(p));
         public static Sprite SoundOff => _soundOff != null ? _soundOff : _soundOff = Draw(p => Speaker(p) || Cross(p));
         public static Sprite Restart => _restart != null ? _restart : _restart = Draw(RestartArrow);
+        public static Sprite NewWord => _newWord != null ? _newWord : _newWord = Draw(SkipForward);
+
+        private static Sprite _newWord;
+
+        // «Следующий» ⏭: два треугольника и черта.
+        private static bool SkipForward(Vector2 p)
+        {
+            if (InTriangle(p, new Vector2(20f, 30f), new Vector2(20f, 98f), new Vector2(58f, 64f))) return true;
+            if (InTriangle(p, new Vector2(56f, 30f), new Vector2(56f, 98f), new Vector2(94f, 64f))) return true;
+            return p.x >= 96f && p.x <= 108f && p.y >= 30f && p.y <= 98f;
+        }
 
         private static bool Speaker(Vector2 p)
         {
