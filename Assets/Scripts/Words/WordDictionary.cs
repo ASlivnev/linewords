@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using WordsBlocks.Core;
+
+namespace WordsBlocks.Words
+{
+    public sealed class WordDictionary : IWordLookup
+    {
+        private readonly Dictionary<string, string> _definitions;
+        private readonly List<string> _targets;
+
+        public int Count => _definitions.Count;
+        public int MinLength { get; } = int.MaxValue;
+        public int MaxLength { get; }
+        public IReadOnlyList<string> Targets => _targets;
+
+        public WordDictionary(WordsJson data)
+        {
+            _definitions = new Dictionary<string, string>(data.words?.Length ?? 0, StringComparer.Ordinal);
+            if (data.words != null)
+            {
+                foreach (var e in data.words)
+                {
+                    if (string.IsNullOrEmpty(e.w)) continue;
+                    var w = Normalize(e.w);
+                    _definitions[w] = e.d ?? string.Empty;
+                    MaxLength = Math.Max(MaxLength, w.Length);
+                    MinLength = Math.Min(MinLength, w.Length);
+                }
+            }
+
+            _targets = new List<string>();
+            if (data.targets != null)
+                foreach (var t in data.targets)
+                    if (!string.IsNullOrEmpty(t)) _targets.Add(Normalize(t));
+        }
+
+        public static string Normalize(string word) => word.Trim().ToUpperInvariant().Replace('Ё', 'Е');
+
+        public bool Contains(string word) => _definitions.ContainsKey(word);
+
+        public bool TryGetDefinition(string word, out string definition) =>
+            _definitions.TryGetValue(word, out definition);
+
+        /// <summary>Случайное целевое слово длины [minLength, maxLength], не длиннее линии поля.</summary>
+        public string PickTarget(int minLength, int maxLength, Random random)
+        {
+            var pool = new List<string>();
+            foreach (var t in _targets)
+                if (t.Length >= minLength && t.Length <= maxLength) pool.Add(t);
+
+            if (pool.Count == 0)
+                foreach (var w in _definitions.Keys)
+                    if (w.Length >= minLength && w.Length <= maxLength) pool.Add(w);
+
+            return pool.Count == 0 ? null : pool[random.Next(pool.Count)];
+        }
+    }
+}
