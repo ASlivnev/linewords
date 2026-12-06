@@ -1,7 +1,7 @@
 {
   "code": "en",
   "name": "English",
-  "tutorialTarget": "FISH",
+  "tutorial": {"target": "FISH", "rowWord": "CAT", "colorLetters": "XQZ", "sameLetter": "E"},
   "letters": [
     { "l": "E", "w": 12.70 }, { "l": "T", "w": 9.06 }, { "l": "A", "w": 8.17 }, { "l": "O", "w": 7.51 },
     { "l": "I", "w": 6.97 }, { "l": "N", "w": 6.75 }, { "l": "S", "w": 6.33 }, { "l": "R", "w": 5.99 },
@@ -49,14 +49,18 @@
     { "k": "how_to_play", "v": "How to play" },
     { "k": "tut_goal", "v": "This is the round goal. Build the word «{0}»!" },
     { "k": "tut_shoot", "v": "Tap the highlighted column: the block flies up and sticks to the ceiling. Build «{0}» from top to bottom." },
-    { "k": "tut_word_done", "v": "Great! A built word disappears and you learn what it means." },
-    { "k": "tut_directions", "v": "Words read horizontally from left to right and vertically — both top to bottom and bottom to top." },
-    { "k": "tut_same", "v": "3 blocks of the same color or 3 identical letters in a row disappear too." },
+    { "k": "tut_word_done", "v": "Great! A built word disappears and you learn what it means. Vertical words also read from bottom to top." },
     { "k": "tut_boosters", "v": "Boosters help when you're stuck: the hammer removes a tile, the arrow a row, the cannon a column. You get one of each free every round." },
     { "k": "tut_lose", "v": "If the board fills up, the round is lost. Good luck!" },
     { "k": "tut_next", "v": "Next" },
     { "k": "tut_play", "v": "Play" },
     { "k": "tut_skip", "v": "Skip" },
+    { "k": "tut_row_hint", "v": "Words also work horizontally — from left to right. Shoot into the highlighted column to finish «{0}»." },
+    { "k": "tut_row_done", "v": "The horizontal word disappeared too!" },
+    { "k": "tut_color_hint", "v": "3 blocks of the same color in a row disappear. Add a third block of that color." },
+    { "k": "tut_color_done", "v": "Colors matched — the blocks are gone!" },
+    { "k": "tut_letter_hint", "v": "3 identical letters in a row disappear too. Add a third «{0}»." },
+    { "k": "tut_letter_done", "v": "Identical letters are gone! Colors and letters work both horizontally and vertically." },
     { "k": "credits", "v": "Dictionary: Wiktionary (CC BY-SA), wiktextract / kaikki.org" }
   ]
 }

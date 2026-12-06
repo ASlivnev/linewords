@@ -33,9 +33,10 @@ namespace WordsBlocks.Game
         private Wallet _wallet;
 
         private const string TutorialDoneKey = "WordsBlocks.TutorialDone";
-        private const int TutorialColumn = 0;
         private TutorialOverlay _tutorial;
         private bool _tutorialActive;
+        private int _tutorialColumn;
+        private ShotResult _tutorialLastTurn;
         private Rect _hudArea;
         private bool _busy;
         private bool _relayoutPending;
@@ -292,7 +293,7 @@ namespace WordsBlocks.Game
             _board.SetInteractable(!_session.IsOver);
             _board.SetHint(BoosterHint());
             _boosters.Refresh(_wallet, _pendingBooster);
-            if (_tutorialActive && !_session.IsOver) _board.SetColumnHighlight(TutorialColumn);
+            if (_tutorialActive && !_session.IsOver) _board.SetColumnHighlight(_tutorialColumn);
         }
 
         private void OnWalletChanged()
@@ -304,7 +305,7 @@ namespace WordsBlocks.Game
         private void OnCellClicked(int column, int row)
         {
             if (_busy || _session == null || _session.IsOver) return;
-            if (_tutorialActive && column != TutorialColumn) return; // в обучении стреляем только в подсвеченный столбец
+            if (_tutorialActive && column != _tutorialColumn) return; // в обучении стреляем только в подсвеченный столбец
 
             if (_pendingBooster is BoosterType booster)
             {
@@ -333,7 +334,6 @@ namespace WordsBlocks.Game
             _pendingBooster = type;
             _board.SetHint(BoosterHint());
             _boosters.Refresh(_wallet, _pendingBooster);
-            if (_tutorialActive && !_session.IsOver) _board.SetColumnHighlight(TutorialColumn);
         }
 
         private string BoosterHint()
@@ -425,6 +425,19 @@ namespace WordsBlocks.Game
             for (var c = 0; c < _session.Grid.Columns; c++)
                 _board.SetColumnBlocked(c, _session.Grid.IsColumnFull(c));
 
+            if (_tutorialActive)
+            {
+                // Обучением управляет TutorialFlow: сообщаем итог хода и ждём следующего шага.
+                _busy = false;
+                _tutorialLastTurn = result;
+                if (!_session.IsOver)
+                {
+                    _board.SetNext(_session.Next);
+                    _board.SetInteractable(true);
+                }
+                yield break;
+            }
+
             if (_session.IsOver)
             {
                 audio?.Play(_session.IsWon ? Sfx.Win : Sfx.Lose);
@@ -449,53 +462,106 @@ namespace WordsBlocks.Game
 
         // ---------- Обучение ----------
 
+        /// <summary>Этап обучения: заранее расставленные кубики, следующие кубики, подсвеченный столбец.</summary>
+        private sealed class TutorialStage
+        {
+            public (int col, char letter, int color)[] Presets = new (int, char, int)[0];
+            public (char letter, int color)[] Next;
+            public int Column;
+            public string HintKey;
+            public object HintArg;
+            public string DoneKey;
+            public bool UntilWin; // этап с целью раунда — до победы; остальные — до первого исчезновения
+        }
+
         /// <summary>
-        /// Учебный раунд: «Лёгкая», цель — слово из language.json (tutorialTarget), первые кубики заданы
-        /// так, чтобы игрок собрал его в подсвеченном столбце сверху вниз. Потом карточки с правилами.
+        /// Интерактивное обучение на «Лёгкой»: цель по вертикали, слово по горизонтали, одинаковые цвета,
+        /// одинаковые буквы; затем карточки про бустеры и проигрыш. Данные — в language.json (tutorial).
         /// </summary>
         private void StartTutorial()
         {
-            var target = _lang.TutorialTarget;
-            if (string.IsNullOrEmpty(target))
+            var t = _lang.Tutorial;
+            if (t == null)
             {
                 MarkTutorialDone();
                 ShowMenu();
                 return;
             }
 
-            var easy = DifficultyPresets.Easy;
-            var scripted = target.Select((ch, i) => (ch, i % easy.ColorCount)).ToList();
-            StartRound(easy, target, scripted);
+            var colors = DifficultyPresets.Easy.ColorCount;
+            StartRound(DifficultyPresets.Easy, t.target, t.target.Select((ch, i) => (ch, i % colors)).ToList());
             _tutorialActive = true;
             _tutorial = TutorialOverlay.Create(_root, _lang, SkipTutorial);
-            _board.SetColumnHighlight(TutorialColumn);
-            StartCoroutine(TutorialIntro(target));
+            StartCoroutine(TutorialFlow(t));
         }
 
-        private IEnumerator TutorialIntro(string target)
+        private IEnumerator TutorialFlow(TutorialJson t)
         {
-            yield return _tutorial.ShowCard(_lang.Tr("tut_goal", target), _hud.TargetPanel, _lang.Tr("tut_next"));
-            _tutorial.ShowHint(_lang.Tr("tut_shoot", target), () => _hudArea);
-        }
-
-        private IEnumerator TutorialOutro()
-        {
-            _board.SetColumnHighlight(-1);
-            var steps = new (string key, RectTransform highlight)[]
+            var stages = new[]
             {
-                ("tut_word_done", null),
-                ("tut_directions", null),
-                ("tut_same", null),
-                ("tut_boosters", _boosters.Bounds),
-                ("tut_lose", null),
+                // Первое поле уже создано в StartTutorial: цель по вертикали в столбце 0.
+                new TutorialStage
+                {
+                    Column = 0, HintKey = "tut_shoot", HintArg = t.target, DoneKey = "tut_word_done", UntilWin = true,
+                },
+                new TutorialStage
+                {
+                    Presets = new[] { (0, t.rowWord[0], 0), (1, t.rowWord[1], 1) },
+                    Next = new[] { (t.rowWord[2], 2) },
+                    Column = 2, HintKey = "tut_row_hint", HintArg = t.rowWord, DoneKey = "tut_row_done",
+                },
+                new TutorialStage
+                {
+                    Presets = new[] { (0, t.colorLetters[0], 0), (1, t.colorLetters[1], 0) },
+                    Next = new[] { (t.colorLetters[2], 0) },
+                    Column = 2, HintKey = "tut_color_hint", DoneKey = "tut_color_done",
+                },
+                new TutorialStage
+                {
+                    Presets = new[] { (0, t.sameLetter[0], 0), (1, t.sameLetter[0], 1) },
+                    Next = new[] { (t.sameLetter[0], 2) },
+                    Column = 2, HintKey = "tut_letter_hint", HintArg = t.sameLetter, DoneKey = "tut_letter_done",
+                },
             };
-            for (var i = 0; i < steps.Length; i++)
+
+            _tutorialColumn = stages[0].Column;
+            _board.SetColumnHighlight(_tutorialColumn);
+            yield return _tutorial.ShowCard(_lang.Tr("tut_goal", t.target), _hud.TargetPanel, _lang.Tr("tut_next"));
+
+            for (var i = 0; i < stages.Length; i++)
             {
-                var last = i == steps.Length - 1;
-                yield return _tutorial.ShowCard(_lang.Tr(steps[i].key), steps[i].highlight,
-                    _lang.Tr(last ? "tut_play" : "tut_next"));
+                var stage = stages[i];
+                if (i > 0) SetupTutorialStage(t.target, stage);
+                _board.SetColumnHighlight(_tutorialColumn);
+
+                var hint = stage.HintArg != null ? _lang.Tr(stage.HintKey, stage.HintArg) : _lang.Tr(stage.HintKey);
+                _tutorial.ShowHint(hint, () => _hudArea);
+
+                // Ждём ходов игрока, пока этап не выполнен.
+                while (true)
+                {
+                    _tutorialLastTurn = null;
+                    while (_tutorialLastTurn == null) yield return null;
+                    if (stage.UntilWin ? _tutorialLastTurn.Won : _tutorialLastTurn.Steps.Count > 0) break;
+                }
+
+                _board.SetColumnHighlight(-1);
+                yield return _tutorial.ShowCard(_lang.Tr(stage.DoneKey), null, _lang.Tr("tut_next"));
             }
+
+            yield return _tutorial.ShowCard(_lang.Tr("tut_boosters"), _boosters.Bounds, _lang.Tr("tut_next"));
+            yield return _tutorial.ShowCard(_lang.Tr("tut_lose"), null, _lang.Tr("tut_play"));
             FinishTutorial();
+        }
+
+        /// <summary>Новое поле для этапа: свежая сессия с расставленными кубиками, UI остаётся тем же.</summary>
+        private void SetupTutorialStage(string target, TutorialStage stage)
+        {
+            _session = new GameSession(DifficultyPresets.Easy, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength,
+                target, _random, stage.Next);
+            foreach (var (col, letter, color) in stage.Presets) _session.AddPreset(col, 0, letter, color);
+            _tutorialColumn = stage.Column;
+            Relayout();
         }
 
         private void FinishTutorial()
@@ -516,11 +582,6 @@ namespace WordsBlocks.Game
 
         private void ShowResult()
         {
-            if (_tutorialActive)
-            {
-                StartCoroutine(TutorialOutro());
-                return;
-            }
 
             var won = _session.IsWon;
             var target = _session.Target;

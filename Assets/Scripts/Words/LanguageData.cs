@@ -33,8 +33,27 @@ namespace WordsBlocks.Words
         public LetterWeightJson[] letters;
         public UiStringJson[] ui;
 
-        /// <summary>Слово для обучения: по пути к нему не должно случайно складываться других слов.</summary>
-        public string tutorialTarget;
+        public TutorialJson tutorial;
+    }
+
+    /// <summary>
+    /// Данные обучения. Подбираются так, чтобы по пути не складывалось случайных слов
+    /// (проверяет тест TutorialData_IsClean).
+    /// </summary>
+    [Serializable]
+    public sealed class TutorialJson
+    {
+        /// <summary>Цель учебного раунда (4 буквы), собирается по вертикали сверху вниз.</summary>
+        public string target;
+
+        /// <summary>Слово из 3 букв для показа горизонтали: первые две уже стоят, третью стреляет игрок.</summary>
+        public string rowWord;
+
+        /// <summary>3 буквы одного цвета подряд, которые не образуют слова.</summary>
+        public string colorLetters;
+
+        /// <summary>Буква, три одинаковых подряд которой исчезают.</summary>
+        public string sameLetter;
     }
 
     [Serializable]

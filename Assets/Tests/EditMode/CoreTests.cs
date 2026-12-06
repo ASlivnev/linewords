@@ -404,26 +404,49 @@ namespace WordsBlocks.Tests
             Debug.Log($"ru: {pack.Words.Count} words, {pack.Words.Targets.Count} targets");
         }
 
-        /// <summary>Учебное слово собирается ровно последним выстрелом, по пути ничего не исчезает.</summary>
+        /// <summary>
+        /// Все этапы обучения срабатывают ровно так, как задумано: цель — последним выстрелом,
+        /// горизонтальное слово / цвета / буквы — первым же выстрелом, без посторонних совпадений.
+        /// </summary>
         [TestCase("ru")]
         [TestCase("en")]
-        public void TutorialWord_BuildsCleanly(string code)
+        public void TutorialData_IsClean(string code)
         {
             var pack = LanguagePack.Load(code);
-            var target = pack.TutorialTarget;
-            Assert.IsNotNull(target);
-            Assert.IsTrue(pack.Words.Contains(target), "tutorial word must have a definition");
+            var t = pack.Tutorial;
+            Assert.IsNotNull(t);
+            Assert.IsTrue(pack.Words.Contains(t.target), "tutorial target must have a definition");
+            Assert.IsTrue(pack.Words.Contains(t.rowWord), "row word must be in the dictionary");
             var easy = DifficultyPresets.Easy;
-            var scripted = target.Select((ch, i) => (ch, i % easy.ColorCount)).ToList();
-            var s = new GameSession(easy, pack.Words, pack.LetterWeights, pack.Words.MaxLength, target,
-                new System.Random(1), scripted);
-            for (var i = 0; i < target.Length; i++)
+
+            // 1. Цель по вертикали в столбце 0.
+            var s = new GameSession(easy, pack.Words, pack.LetterWeights, pack.Words.MaxLength, t.target,
+                new System.Random(1), t.target.Select((ch, i) => (ch, i % easy.ColorCount)).ToList());
+            for (var i = 0; i < t.target.Length; i++)
             {
                 var res = s.Shoot(0);
-                var last = i == target.Length - 1;
-                Assert.AreEqual(last, res.Won, $"shot {i}");
-                if (!last) Assert.IsEmpty(res.Steps, $"unexpected match after shot {i}");
+                var last = i == t.target.Length - 1;
+                Assert.AreEqual(last, res.Won, $"target shot {i}");
+                if (!last) Assert.IsEmpty(res.Steps, $"unexpected match after target shot {i}");
             }
+
+            // 2–4. Одно поле с двумя кубиками в строке 0 и третьим выстрелом в столбец 2.
+            void Stage(char a, int ca, char b, int cb, char shot, int cs, MatchKind expected, string word)
+            {
+                var st = new GameSession(easy, pack.Words, pack.LetterWeights, pack.Words.MaxLength, t.target,
+                    new System.Random(1), new[] { (shot, cs) });
+                st.AddPreset(0, 0, a, ca);
+                st.AddPreset(1, 0, b, cb);
+                var res = st.Shoot(2);
+                var matches = res.Steps.SelectMany(x => x.Matches).ToList();
+                Assert.AreEqual(1, matches.Count, $"{expected}: {string.Join(", ", matches)}");
+                Assert.AreEqual(expected, matches[0].Kind);
+                if (word != null) Assert.AreEqual(word, matches[0].Word);
+            }
+
+            Stage(t.rowWord[0], 0, t.rowWord[1], 1, t.rowWord[2], 2, MatchKind.Word, t.rowWord);
+            Stage(t.colorLetters[0], 0, t.colorLetters[1], 0, t.colorLetters[2], 0, MatchKind.Color, null);
+            Stage(t.sameLetter[0], 0, t.sameLetter[0], 1, t.sameLetter[0], 2, MatchKind.Letter, null);
         }
 
         [Test]

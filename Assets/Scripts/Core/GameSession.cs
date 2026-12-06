@@ -74,6 +74,14 @@ namespace WordsBlocks.Core
             Next = CreateBlock();
         }
 
+        /// <summary>Поставить кубик заранее (обучение). Столбец должен оставаться заполненным сверху без дыр.</summary>
+        public Block AddPreset(int col, int row, char letter, int color)
+        {
+            var block = new Block(_nextId++, letter, color);
+            Grid[col, row] = block;
+            return block;
+        }
+
         public bool CanShoot(int column) =>
             !IsOver && column >= 0 && column < Grid.Columns && !Grid.IsColumnFull(column);
 
