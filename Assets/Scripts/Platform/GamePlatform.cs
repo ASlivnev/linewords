@@ -35,6 +35,9 @@ namespace WordsBlocks.Platform
 
         string GetString(string key, string defaultValue);
         void SetString(string key, string value);
+
+        /// <summary>Стереть все сохранения (для отладки).</summary>
+        void DeleteAllSaves();
     }
 
     public static class GamePlatform
@@ -70,6 +73,12 @@ namespace WordsBlocks.Platform
         }
 
         public int GetInt(string key, int defaultValue) => PlayerPrefs.GetInt(key, defaultValue);
+
+        public void DeleteAllSaves()
+        {
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.Save();
+        }
 
         public void SetInt(string key, int value)
         {

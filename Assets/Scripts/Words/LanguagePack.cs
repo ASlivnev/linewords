@@ -76,12 +76,40 @@ namespace WordsBlocks.Words
 
         public static IReadOnlyList<string> Available => Manifest.languages;
 
+        /// <summary>Язык системы, если он есть в игре; иначе язык по умолчанию из манифеста.</summary>
+        private static string SystemDefault()
+        {
+            string code;
+            switch (Application.systemLanguage)
+            {
+                case SystemLanguage.Russian:
+                case SystemLanguage.Ukrainian:
+                case SystemLanguage.Belarusian:
+                    code = "ru";
+                    break;
+                case SystemLanguage.English:
+                    code = "en";
+                    break;
+                default:
+                    code = Manifest.defaultLanguage;
+                    break;
+            }
+            return Array.IndexOf(Manifest.languages, code) >= 0 ? code : Manifest.defaultLanguage;
+        }
+
+        /// <summary>Название языка из его language.json (для меню и отладки).</summary>
+        public static string DisplayName(string code)
+        {
+            var asset = Resources.Load<TextAsset>($"{Root}/{code}/language");
+            return asset != null ? JsonUtility.FromJson<LanguageJson>(asset.text).name : code;
+        }
+
         public static string Current
         {
             get
             {
-                var saved = GamePlatform.Current.GetString(PrefKey, Manifest.defaultLanguage);
-                return Array.IndexOf(Manifest.languages, saved) >= 0 ? saved : Manifest.defaultLanguage;
+                var saved = GamePlatform.Current.GetString(PrefKey, "");
+                return Array.IndexOf(Manifest.languages, saved) >= 0 ? saved : SystemDefault();
             }
             set => GamePlatform.Current.SetString(PrefKey, value);
         }

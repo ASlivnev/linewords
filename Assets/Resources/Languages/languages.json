@@ -1,4 +1,4 @@
 {
-  "languages": ["ru"],
-  "defaultLanguage": "ru"
+  "languages": ["ru", "en"],
+  "defaultLanguage": "en"
 }

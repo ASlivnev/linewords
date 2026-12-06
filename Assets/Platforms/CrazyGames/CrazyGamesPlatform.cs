@@ -104,5 +104,12 @@ public sealed class CrazyGamesPlatform : IGamePlatform
     public string GetString(string key, string defaultValue) => CrazySDK.Data.GetString(key, defaultValue);
     public void SetString(string key, string value) => CrazySDK.Data.SetString(key, value);
     public int GetInt(string key, int defaultValue) => CrazySDK.Data.GetInt(key, defaultValue);
+
+    public void DeleteAllSaves()
+    {
+        CrazySDK.Data.DeleteAll();
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.Save();
+    }
     public void SetInt(string key, int value) => CrazySDK.Data.SetInt(key, value);
 }

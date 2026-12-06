@@ -44,6 +44,39 @@ PROFILES = {
         "target_stoplist": {"МИСТЕР", "МИСС", "МИССИС", "СЭР", "ЧЕРТ", "МОЧА", "ШАНЕЛЬ", "КОСЯК", "ПОДЛЕЦ", "СПЕЦ",
                             "СЕБЯ", "ДЖЕК", "ДРУГОЕ", "ДЕТКА", "УБИЙЦА", "МАДАМ", "ЛЕДИ", "ПРИВЕТ"},
         "blocklist": "ru_blocklist.txt",
+        # ЕСТЬ, ЗНАТЬ, ПЕРЕД… — в русском такие омонимы плохие цели.
+        "targets_exclude_other_pos": True,
+    },
+    "en": {
+        "lang_code": "en",
+        "alphabet": set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+        "normalize": lambda w: w.upper(),
+        # В английском Викисловаре пометы лежат в tags, а не в тексте толкования.
+        "bad_labels": re.compile(r"^\((obsolete|archaic|dialectal|vulgar|slang|offensive|derogatory|rare)\b", re.I),
+        "bad_tags": {"obsolete", "archaic", "dialectal", "vulgar", "offensive", "slang", "derogatory", "rare",
+                     "form-of", "alt-of", "abbreviation", "initialism", "acronym", "misspelling", "nonstandard",
+                     "ethnic", "slur", "pejorative", "historical", "proscribed", "dated"},
+        "bad_categories": re.compile(
+            r"(vulgarit|swear|slur|offensive|derogatory|obsolete|archaic|dialectal|slang|misspelling|"
+            r"abbreviation|initialism|acronym|pejorative)", re.I),
+        "bad_word_categories": re.compile(r"(vulgarities|swear words|ethnic slurs|English slurs)", re.I),
+        "form_of": re.compile(
+            r"^(plural of|alternative (form|spelling) of|obsolete (form|spelling) of|misspelling of|"
+            r"abbreviation of|initialism of|acronym of|eye dialect|pronunciation spelling of|clipping of|"
+            r"short for|archaic (form|spelling) of|nonstandard|terms? relat)", re.I),
+        "target_stoplist": {"SIR", "MISTER", "LADY", "MADAM", "MISS", "HELL", "DAMN", "KILLER", "DRUGS",
+                            "MIGHT", "HAVEN", "WHILE", "INSIDE", "FELT", "DUDE",
+                            # имена, у которых есть нарицательное значение со строчной буквы
+                            "JOHN", "MIKE", "PAUL", "HENRY", "JIMMY", "ADAM", "NICK", "FRANK", "BILLY", "BOBBY",
+                            "TOMMY", "JERRY", "HARRY", "JOHNNY", "TEDDY", "PETER", "DICKY", "SALLY", "BETTY",
+                            "MAMA", "DADDY", "MOMMY"},
+        # -ING в целях — почти всегда герундий (MAKING, DATING); оставляем только настоящие существительные.
+        "target_suffix_block": ("ING", {"THING", "KING", "RING", "WING", "STRING", "STING", "SPRING", "SWING"}),
+        "blocklist": "en_blocklist.txt",
+        # В английском многие частые существительные — ещё и глаголы (WORD, PLAY, LOVE): не исключаем.
+        "targets_exclude_other_pos": False,
+        # Коротких редких слов (NEU, QAT…) слишком много: поле очищалось бы само. Оставляем частотные.
+        "short_word_freq_top": {3: 10000, 4: 25000},
     },
 }
 
@@ -70,25 +103,40 @@ def shorten(text: str, limit: int) -> str:
     return text[: i if i > 0 else limit] + "…"
 
 
+def suffix_blocked(word, profile):
+    rule = profile.get("target_suffix_block")
+    return bool(rule) and word.endswith(rule[0]) and word not in rule[1]
+
+
+def category_name(c):
+    # В сырых данных категории — строки, в постобработанных kaikki — словари {"name": ...}.
+    return c if isinstance(c, str) else (c.get("name") or "")
+
+
 def pick_definition(entry, profile):
     for sense in entry.get("senses", []):
         if "form_of" in sense or "alt_of" in sense:
             continue
         tags = set(sense.get("tags", []))
-        if tags & {"obsolete", "dialectal", "vulgar", "offensive", "archaic", "form-of", "abbreviation"}:
+        if tags & profile.get("bad_tags", {"obsolete", "dialectal", "vulgar", "offensive", "archaic", "form-of",
+                                             "abbreviation"}):
             continue
-        if any(profile["bad_categories"].search(c) for c in sense.get("categories", [])):
+        if any(profile["bad_categories"].search(category_name(c)) for c in sense.get("categories", [])):
             continue
         glosses = sense.get("glosses") or []
         if not glosses:
             continue
-        raw = STRESS.sub("", glosses[0])
-        if profile["bad_labels"].search(raw[:60]):
+        # Помета на первом (родительском) толковании относится ко всему значению.
+        if profile["bad_labels"].search(STRESS.sub("", glosses[0])[:60]):
             continue
-        gloss = clean_gloss(raw)
-        if len(gloss) < 3 or profile["form_of"].search(gloss):
-            continue
-        return gloss[0].upper() + gloss[1:]
+        # Толкования идут от общего к частному; заголовки вроде «Terms relating to animals.» пропускаем.
+        for raw in glosses:
+            gloss = clean_gloss(STRESS.sub("", raw))
+            if len(gloss) < 3 or profile["form_of"].search(gloss):
+                continue
+            if gloss.endswith(":"):
+                gloss = gloss[:-1].rstrip() + "."
+            return gloss[0].upper() + gloss[1:]
     return None
 
 
@@ -116,6 +164,8 @@ def main():
     ap.add_argument("--max-len", type=int, default=6)
     ap.add_argument("--def-limit", type=int, default=180)
     ap.add_argument("--target-top", type=int, default=15000, help="цели — только из N самых частотных слов")
+    ap.add_argument("--prefiltered", action="store_true",
+                    help="вход уже отфильтрован по языку (быстрая проверка lang_code по подстроке отключается)")
     ap.add_argument("--require-freq-top", type=int, default=0,
                     help="если > 0, в словарь попадают только слова из N самых частотных")
     args = ap.parse_args()
@@ -130,16 +180,22 @@ def main():
             blocklist = {normalize(l.strip()) for l in f if l.strip() and not l.startswith("#")}
 
     words = {}
+    first_pos = {}  # часть речи первой статьи слова — «основная» (DOG — noun, THAT — det)
+    plural_forms = set()  # существительные, у которых есть значение «plural of …» (THINGS, YEARS)
     other_pos = set()  # слова, которые бывают и другими частями речи (ЕСТЬ, ЗНАТЬ, ПЕРЕД…)
     stats = Counter()
     opener = gzip.open if args.input.endswith(".gz") else open
     with opener(args.input, "rt", encoding="utf-8") as f:
         for line in f:
-            if '"lang_code": "%s"' % profile["lang_code"] not in line:
+            # Быстрый отсев по подстроке (lang_code встречается и во вложенных переводах, поэтому
+            # для предфильтрованных файлов без верхнеуровневого lang_code проверка отключается).
+            if not args.prefiltered and '"lang_code": "%s"' % profile["lang_code"] not in line:
                 continue
             e = json.loads(line)
-            if e.get("lang_code") != profile["lang_code"]:
+            if e.get("lang_code", profile["lang_code"]) != profile["lang_code"]:
                 continue
+            if e.get("word"):
+                first_pos.setdefault(normalize(e["word"]), e.get("pos"))
             if e.get("pos") != "noun":
                 if e.get("word"):
                     other_pos.add(normalize(e["word"]))
@@ -155,11 +211,18 @@ def main():
             if w in blocklist:
                 stats["blocklist"] += 1
                 continue
-            if any(profile["bad_word_categories"].search(c) for c in e.get("categories", [])):
+            if any(profile["bad_word_categories"].search(category_name(c)) for c in e.get("categories", [])):
                 stats["bad_word_category"] += 1
                 continue
             if args.require_freq_top and freq_all.get(w, 10**9) >= args.require_freq_top:
                 continue
+            short_top = profile.get("short_word_freq_top", {}).get(len(w))
+            if short_top and freq_all.get(w, 10**9) >= short_top:
+                stats["rare_short"] += 1
+                continue
+            if any("plural" in (sn.get("tags") or []) and ("form_of" in sn or "form-of" in (sn.get("tags") or []))
+                   for sn in e.get("senses", [])):
+                plural_forms.add(w)
             d = pick_definition(e, profile)
             if not d:
                 stats["no_definition"] += 1
@@ -171,7 +234,10 @@ def main():
     ordered = sorted(words, key=lambda w: (rank(w), w))
     targets = [w for w in ordered
                if rank(w) < args.target_top and len(w) >= 4
-               and w not in other_pos and w not in profile["target_stoplist"]]
+               and not (profile.get("targets_exclude_other_pos") and w in other_pos)
+               and first_pos.get(w, "noun") == "noun" and w not in plural_forms
+               and w not in profile["target_stoplist"]
+               and not suffix_blocked(w, profile)]
 
     out = {
         "source": "Wiktionary (CC BY-SA 4.0) via wiktextract / kaikki.org",

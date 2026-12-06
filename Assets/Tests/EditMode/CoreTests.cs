@@ -390,5 +390,18 @@ namespace WordsBlocks.Tests
                 Assert.IsNotNull(pack.Words.PickTarget(d.TargetMinLength, d.TargetMaxLength, new System.Random(1)), d.Id);
             Debug.Log($"ru: {pack.Words.Count} words, {pack.Words.Targets.Count} targets");
         }
+
+        [Test]
+        public void EnglishLanguagePack_Loads()
+        {
+            var pack = LanguagePack.Load("en");
+            Assert.Greater(pack.Words.Count, 1000);
+            Assert.Greater(pack.Words.Targets.Count, 100);
+            Assert.IsTrue(pack.Words.Contains("CAT"));
+            Assert.IsTrue(pack.LetterWeights.ContainsKey('E'));
+            Assert.AreNotEqual("en", pack.Tr("title"));
+            foreach (var d in DifficultyPresets.All)
+                Assert.IsNotNull(pack.Words.PickTarget(d.TargetMinLength, d.TargetMaxLength, new System.Random(1)), d.Id);
+        }
     }
 }

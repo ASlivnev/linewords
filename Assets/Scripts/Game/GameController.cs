@@ -79,12 +79,61 @@ namespace WordsBlocks.Game
         private void OnPlatformReady()
         {
             Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}");
+            LoadSaves();
+            ShowMenu();
+        }
+
+        /// <summary>Прочитать всё сохранённое: звук, кошелёк, язык.</summary>
+        private void LoadSaves()
+        {
             AudioManager.Instance.LoadSettings();
+            if (_wallet != null) _wallet.Changed -= OnWalletChanged;
             _wallet = new Wallet(GamePlatform.Current);
             _wallet.Changed += OnWalletChanged;
             LoadLanguage(LanguageRegistry.Current);
-            ShowMenu();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // ---------- Отладка (клавиша P). В релизной сборке этого кода нет. ----------
+
+        private DebugPanel _debugPanel;
+
+        private void Update()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard == null || !keyboard.pKey.wasPressedThisFrame || _wallet == null) return;
+            if (_debugPanel != null) _debugPanel.Close();
+            else OpenDebugPanel();
+        }
+
+        private void OpenDebugPanel()
+        {
+            _debugPanel = DebugPanel.Create(_screen.transform, new DebugPanel.Actions
+            {
+                Languages = LanguageRegistry.Available.Select(c => (c, LanguageRegistry.DisplayName(c))).ToList(),
+                Info = () => $"Платформа: {GamePlatform.Current.Name}\nЯзык: {_lang?.Code}, слов: {_lang?.Words.Count}\n" +
+                             $"Очки: {_wallet.Points}, купленные бустеры: " +
+                             string.Join(" / ", BoosterConfig.All.Select(t => $"{t} {_wallet.Owned(t)}")),
+                ClearSaves = () =>
+                {
+                    GamePlatform.Current.DeleteAllSaves();
+                    LoadSaves();
+                    _debugPanel.Close();
+                    ShowMenu();
+                    Debug.Log("[WordsBlocks] Debug: saves cleared");
+                },
+                SetLanguage = code =>
+                {
+                    LanguageRegistry.Current = code;
+                    LoadLanguage(code);
+                    _debugPanel.Close();
+                    ShowMenu();
+                },
+                AddPoints = () => _wallet.AddPoints(1000),
+            });
+            _debugPanel.transform.SetAsLastSibling();
+        }
+#endif
 
         private static void SetupCamera()
         {
