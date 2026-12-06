@@ -221,7 +221,7 @@ namespace WordsBlocks.Game
             _recordCelebrated = false;
             _board = BoardView.Create(_root);
             _board.CellClicked += OnCellClicked;
-            _hud = HudView.Create(_root, ShowMenu, Restart, NewWord);
+            _hud = HudView.Create(_root, ShowMenu, Restart);
             _hud.Bind(_lang, target);
             _boosters = BoosterBar.Create(_root, OnBoosterClicked);
             _popup = WordPopup.Create(_root);
@@ -244,19 +244,12 @@ namespace WordsBlocks.Game
             return target;
         }
 
-        /// <summary>Начать заново с другим целевым словом.</summary>
-        private void NewWord()
-        {
-            if (_session == null || _tutorialActive) return;
-            AudioManager.Instance?.Play(Sfx.Click);
-            StartRound(_difficulty, PickTarget(_difficulty, _session.Target));
-        }
-
+        /// <summary>Кнопка «Заново»: новая игра на чистом поле и с новым целевым словом.</summary>
         private void Restart()
         {
             if (_session == null || _tutorialActive) return;
             AudioManager.Instance?.Play(Sfx.Click);
-            StartRound(_difficulty, _session.Target);
+            StartRound(_difficulty, PickTarget(_difficulty, _session.Target));
         }
 
         private void OnScreenChanged()

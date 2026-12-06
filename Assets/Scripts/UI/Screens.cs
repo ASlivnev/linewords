@@ -45,7 +45,6 @@ namespace WordsBlocks.UI
 
         private RectTransform _menu;
         private RectTransform _restart;
-        private RectTransform _newWord;
         private RectTransform _mute;
         private Text _menuLabel;
         private Text _score;
@@ -54,7 +53,8 @@ namespace WordsBlocks.UI
         private Text _targetWord;
         private LanguagePack _lang;
 
-        public static HudView Create(Transform parent, Action onMenu, Action onRestart, Action onNewWord)
+        /// <param name="onRestart">Кнопка «Заново»: новая игра с новым словом.</param>
+        public static HudView Create(Transform parent, Action onMenu, Action onRestart)
         {
             var rt = UiFactory.Rect("Hud", parent).Stretch();
             var hud = rt.gameObject.AddComponent<HudView>();
@@ -63,8 +63,6 @@ namespace WordsBlocks.UI
                 out hud._menuLabel).transform;
             hud._restart = (RectTransform)UiFactory.IconButton("Restart", rt, Icons.Restart, Palette.ButtonAlt,
                 () => onRestart(), out _).transform;
-            hud._newWord = (RectTransform)UiFactory.IconButton("NewWord", rt, Icons.NewWord, Palette.Button,
-                () => onNewWord(), out _).transform;
             hud._mute = MuteButton.Create(rt);
 
             hud._score = UiFactory.Text("Score", rt, "", 42, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -109,11 +107,10 @@ namespace WordsBlocks.UI
             var rowY = area.yMax - ButtonSize * 0.5f;
             Place(_menu, new Vector2(area.xMin + 120f, rowY), new Vector2(240f, ButtonSize));
             Place(_mute, new Vector2(area.xMax - ButtonSize * 0.5f, rowY), Vector2.one * ButtonSize);
-            Place(_newWord, new Vector2(area.xMax - ButtonSize * 1.5f - Gap, rowY), Vector2.one * ButtonSize);
-            Place(_restart, new Vector2(area.xMax - ButtonSize * 2.5f - Gap * 2f, rowY), Vector2.one * ButtonSize);
+            Place(_restart, new Vector2(area.xMax - ButtonSize * 1.5f - Gap, rowY), Vector2.one * ButtonSize);
 
             var scoreLeft = area.xMin + 240f + Gap;
-            var scoreRight = area.xMax - ButtonSize * 3f - Gap * 3f;
+            var scoreRight = area.xMax - ButtonSize * 2f - Gap * 2f;
             Place(_score.rectTransform, new Vector2((scoreLeft + scoreRight) * 0.5f, rowY),
                 new Vector2(Mathf.Max(100f, scoreRight - scoreLeft), ButtonSize));
 
@@ -129,10 +126,9 @@ namespace WordsBlocks.UI
             Place(_menu, new Vector2(area.center.x, rowY), new Vector2(area.width, ButtonSize));
 
             var iconsY = rowY - ButtonSize - Gap;
-            var step = ButtonSize + Gap;
-            Place(_restart, new Vector2(area.center.x - step, iconsY), Vector2.one * ButtonSize);
-            Place(_newWord, new Vector2(area.center.x, iconsY), Vector2.one * ButtonSize);
-            Place(_mute, new Vector2(area.center.x + step, iconsY), Vector2.one * ButtonSize);
+            var half = (ButtonSize + Gap) * 0.5f;
+            Place(_restart, new Vector2(area.center.x - half, iconsY), Vector2.one * ButtonSize);
+            Place(_mute, new Vector2(area.center.x + half, iconsY), Vector2.one * ButtonSize);
 
             var scoreY = iconsY - ButtonSize - Gap;
             Place(_score.rectTransform, new Vector2(area.center.x, scoreY), new Vector2(area.width, ButtonSize));
