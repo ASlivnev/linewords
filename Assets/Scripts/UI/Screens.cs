@@ -51,6 +51,7 @@ namespace WordsBlocks.UI
         private RectTransform _targetPanel;
         private Text _targetLabel;
         private Text _targetWord;
+        private Text _words;
         private LanguagePack _lang;
 
         /// <param name="onRestart">Кнопка «Заново»: новая игра с новым словом.</param>
@@ -69,14 +70,28 @@ namespace WordsBlocks.UI
 
             hud._targetPanel = UiFactory.Image("Target", rt, Palette.Panel).rectTransform;
             hud._targetLabel = UiFactory.Text("Label", hud._targetPanel, "", 34, Palette.TextDim);
-            hud._targetLabel.rectTransform.anchorMin = new Vector2(0f, 0.62f);
+            hud._targetLabel.rectTransform.anchorMin = new Vector2(0f, 0.74f);
             hud._targetLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
             hud._targetLabel.rectTransform.offsetMin = hud._targetLabel.rectTransform.offsetMax = Vector2.zero;
             hud._targetWord = UiFactory.Text("Word", hud._targetPanel, "", 76, Palette.Accent, TextAnchor.MiddleCenter,
                 FontStyle.Bold);
-            hud._targetWord.rectTransform.anchorMin = Vector2.zero;
-            hud._targetWord.rectTransform.anchorMax = new Vector2(1f, 0.68f);
+            hud._targetWord.rectTransform.anchorMin = new Vector2(0f, 0.26f);
+            hud._targetWord.rectTransform.anchorMax = new Vector2(1f, 0.8f);
             hud._targetWord.rectTransform.offsetMin = hud._targetWord.rectTransform.offsetMax = Vector2.zero;
+            hud._targetWord.resizeTextForBestFit = true;
+            hud._targetWord.resizeTextMinSize = 36;
+            hud._targetWord.resizeTextMaxSize = 76;
+
+            // Счёт собранных слов и рекорд — видны всегда.
+            hud._words = UiFactory.Text("Words", hud._targetPanel, "", 32, Palette.TextDim, TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            hud._words.rectTransform.anchorMin = Vector2.zero;
+            hud._words.rectTransform.anchorMax = new Vector2(1f, 0.3f);
+            hud._words.rectTransform.offsetMin = new Vector2(10f, 6f);
+            hud._words.rectTransform.offsetMax = new Vector2(-10f, 0f);
+            hud._words.resizeTextForBestFit = true;
+            hud._words.resizeTextMinSize = 20;
+            hud._words.resizeTextMaxSize = 32;
             return hud;
         }
 
@@ -90,6 +105,14 @@ namespace WordsBlocks.UI
         }
 
         public void SetScore(int score) => _score.text = _lang.Tr("score", score);
+
+        /// <summary>Собрано слов за игру и рекорд. newRecord — рекорд побит в этой игре (подсветка).</summary>
+        public void SetWords(int solved, int best, bool newRecord, bool animate = false)
+        {
+            _words.text = _lang.Tr("hud_words", solved, best);
+            _words.color = newRecord ? Palette.Accent : Palette.TextDim;
+            if (animate) StartCoroutine(Tween.Scale(_words.transform, 1.35f, 1f, 0.35f, Tween.EaseOutBack));
+        }
 
         /// <summary>Новая цель после собранной — с небольшой анимацией.</summary>
         public void SetTarget(string target)

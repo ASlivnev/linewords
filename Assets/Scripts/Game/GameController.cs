@@ -16,7 +16,7 @@ namespace WordsBlocks.Game
     public sealed class GameController : MonoBehaviour
     {
         private const float Margin = 30f;
-        private const float PortraitHudHeight = 330f;
+        private const float PortraitHudHeight = 360f;
         private const float BoosterBarHeight = 150f;
 
         private ScreenAdapter _screen;
@@ -223,6 +223,7 @@ namespace WordsBlocks.Game
             _board.CellClicked += OnCellClicked;
             _hud = HudView.Create(_root, ShowMenu, Restart);
             _hud.Bind(_lang, target);
+            _hud.SetWords(0, _bestWords, false);
             _boosters = BoosterBar.Create(_root, OnBoosterClicked);
             _popup = WordPopup.Create(_root);
             OnWalletChanged();
@@ -465,6 +466,7 @@ namespace WordsBlocks.Game
                 // Цель собрана — игра продолжается на том же поле с новой целью.
                 audio?.Play(Sfx.Win);
                 UpdateRecord();
+                _hud.SetWords(_session.Solved, _bestWords, _session.Solved > _bestAtGameStart, animate: true);
                 var next = PickTarget(_difficulty, _session.Target);
                 _session.SetTarget(next);
                 _hud.SetTarget(next);
