@@ -16,7 +16,7 @@ namespace WordsBlocks.Tests
             public bool Contains(string word) => _set.Contains(word);
         }
 
-        private static readonly MatchRules Rules = new MatchRules { MinWordLength = 3, MaxWordLength = 6, SameInRowToClear = 4 };
+        private static readonly MatchRules Rules = new MatchRules { MinWordLength = 3, MaxWordLength = 6, SameColorToClear = 3, SameLetterToClear = 3 };
         private int _id;
 
         private Block B(char letter, int color) => new Block(_id++, letter, color);
@@ -105,7 +105,7 @@ namespace WordsBlocks.Tests
             g[0, 0] = B('Ф', 0);
             g[0, 1] = B('Е', 1);
             g[0, 2] = B('Ш', 2);
-            var rules = new MatchRules { MinWordLength = 3, MaxWordLength = 6, SameInRowToClear = 4, ReadBottomToTop = false };
+            var rules = new MatchRules { MinWordLength = 3, MaxWordLength = 6, ReadBottomToTop = false };
             Assert.IsEmpty(MatchFinder.Find(g, new SetLookup("ШЕФ"), rules));
         }
 
@@ -156,29 +156,49 @@ namespace WordsBlocks.Tests
         }
 
         [Test]
-        public void FourSameColors_Match()
+        public void ThreeSameColors_Vertical_Match()
         {
+            // Случай со скриншота: Л(красный), К, А, О (жёлтые) в одном столбце.
             var g = new GridModel(4, 6);
-            for (var c = 0; c < 4; c++) g[c, 0] = B("АБВГ"[c], 2);
+            g[3, 0] = B('Л', 0);
+            g[3, 1] = B('К', 3);
+            g[3, 2] = B('А', 3);
+            g[3, 3] = B('О', 3);
             var m = MatchFinder.Find(g, new SetLookup(), Rules);
             Assert.AreEqual(MatchKind.Color, m.Single().Kind);
-            Assert.AreEqual(4, m[0].Cells.Count);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, m[0].Cells.Select(c => c.Row));
         }
 
         [Test]
-        public void FourSameLetters_Match()
+        public void ThreeSameLetters_Horizontal_Match()
         {
+            // Случай со скриншота: У У У в верхней строке, разные цвета.
             var g = new GridModel(4, 6);
-            for (var r = 0; r < 4; r++) g[0, r] = B('О', r);
+            g[0, 0] = B('У', 3);
+            g[1, 0] = B('У', 1);
+            g[2, 0] = B('У', 0);
+            g[3, 0] = B('Н', 1);
             var m = MatchFinder.Find(g, new SetLookup(), Rules);
             Assert.AreEqual(MatchKind.Letter, m.Single().Kind);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, m[0].Cells.Select(c => c.Col));
         }
 
         [Test]
-        public void ThreeSameColors_NoMatch()
+        public void LongerRun_ClearsEntirely()
+        {
+            var g = new GridModel(5, 6);
+            for (var c = 0; c < 5; c++) g[c, 0] = B("АБВГД"[c], 2);
+            var m = MatchFinder.Find(g, new SetLookup(), Rules);
+            Assert.AreEqual(5, m.Single().Cells.Count);
+        }
+
+        [Test]
+        public void TwoSame_NoMatch()
         {
             var g = new GridModel(4, 6);
-            for (var c = 0; c < 3; c++) g[c, 0] = B("АБВ"[c], 1);
+            g[0, 0] = B('О', 1);
+            g[1, 0] = B('О', 1);
+            g[2, 0] = B('Б', 2);
             Assert.IsEmpty(MatchFinder.Find(g, new SetLookup(), Rules));
         }
 
@@ -188,7 +208,8 @@ namespace WordsBlocks.Tests
             var weights = new Dictionary<char, float> { { 'К', 1f } };
             var settings = DifficultyPresets.Easy.Clone();
             settings.ColorCount = 1;
-            settings.SameInRowToClear = 99;
+            settings.SameColorToClear = 99;
+            settings.SameLetterToClear = 99;
             var session = new GameSession(settings, new SetLookup(), weights, 6, "КККК", new System.Random(1));
             session.Shoot(0);
             session.Shoot(1);

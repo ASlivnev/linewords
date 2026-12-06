@@ -37,7 +37,8 @@ namespace WordsBlocks.Core
     {
         public int MinWordLength = 3;
         public int MaxWordLength = 6;
-        public int SameInRowToClear = 4;
+        public int SameColorToClear = 3;
+        public int SameLetterToClear = 3;
 
         /// <summary>По горизонтали слова читаются ещё и справа налево.</summary>
         public bool ReadRightToLeft;
@@ -49,7 +50,7 @@ namespace WordsBlocks.Core
     /// <summary>
     /// Ищет совпадения по горизонтали (слева направо, опционально справа налево)
     /// и вертикали (сверху вниз, опционально снизу вверх):
-    /// слова из словаря, N одинаковых цветов подряд, N одинаковых букв подряд.
+    /// слова из словаря, N одинаковых цветов подряд, M одинаковых букв подряд (цепочка исчезает целиком).
     /// </summary>
     public static class MatchFinder
     {
@@ -106,7 +107,8 @@ namespace WordsBlocks.Core
             {
                 var j = i + 1;
                 while (j < segment.Count && SameKey(grid[segment[i]], grid[segment[j]], kind)) j++;
-                if (j - i >= rules.SameInRowToClear)
+                var need = kind == MatchKind.Color ? rules.SameColorToClear : rules.SameLetterToClear;
+                if (j - i >= need)
                     result.Add(new Match(kind, segment.GetRange(i, j - i)));
                 i = j;
             }

@@ -53,7 +53,8 @@ namespace WordsBlocks.Core
             {
                 MinWordLength = settings.MinWordLength,
                 MaxWordLength = Math.Min(maxWordLength, Math.Max(settings.Columns, settings.Rows)),
-                SameInRowToClear = settings.SameInRowToClear,
+                SameColorToClear = settings.SameColorToClear,
+                SameLetterToClear = settings.SameLetterToClear,
                 ReadBottomToTop = settings.ReadBottomToTop,
                 ReadRightToLeft = settings.ReadRightToLeft,
             };

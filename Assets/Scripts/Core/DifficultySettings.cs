@@ -15,8 +15,11 @@ namespace WordsBlocks.Core
         /// <summary>Минимальная длина слова, которое засчитывается на поле.</summary>
         public int MinWordLength;
 
-        /// <summary>Сколько одинаковых цветов / букв подряд нужно, чтобы кубики исчезли.</summary>
-        public int SameInRowToClear;
+        /// <summary>Сколько кубиков одного цвета подряд нужно, чтобы они исчезли.</summary>
+        public int SameColorToClear;
+
+        /// <summary>Сколько одинаковых букв подряд нужно, чтобы они исчезли.</summary>
+        public int SameLetterToClear;
 
         /// <summary>Читать слова по вертикали ещё и снизу вверх.</summary>
         public bool ReadBottomToTop = true;
@@ -47,7 +50,8 @@ namespace WordsBlocks.Core
             Columns = 4,
             Rows = 6,
             MinWordLength = 3,
-            SameInRowToClear = 4,
+            SameColorToClear = 3,
+            SameLetterToClear = 3,
             ColorCount = 4,
             TargetMinLength = 4,
             TargetMaxLength = 4,
@@ -61,7 +65,8 @@ namespace WordsBlocks.Core
             Columns = 5,
             Rows = 6,
             MinWordLength = 3,
-            SameInRowToClear = 4,
+            SameColorToClear = 3,
+            SameLetterToClear = 3,
             ColorCount = 4,
             TargetMinLength = 5,
             TargetMaxLength = 5,
@@ -75,7 +80,8 @@ namespace WordsBlocks.Core
             Columns = 6,
             Rows = 6,
             MinWordLength = 3,
-            SameInRowToClear = 4,
+            SameColorToClear = 3,
+            SameLetterToClear = 3,
             ColorCount = 4,
             TargetMinLength = 6,
             TargetMaxLength = 6,
