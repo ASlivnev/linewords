@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using WordsBlocks.Core;
 
 namespace WordsBlocks.Platform
 {
@@ -7,7 +8,7 @@ namespace WordsBlocks.Platform
     /// Связь игры с площадкой (CrazyGames, мобильные сторы и т.д.): события геймплея, реклама, сохранения.
     /// Реализации площадок живут вне сборки WordsBlocks и регистрируются через <see cref="GamePlatform.Current"/>.
     /// </summary>
-    public interface IGamePlatform
+    public interface IGamePlatform : IKeyValueStore
     {
         string Name { get; }
 
@@ -26,10 +27,14 @@ namespace WordsBlocks.Platform
         /// <summary>Межраундовая реклама. onDone вызывается всегда: после показа, при ошибке или если рекламы нет.</summary>
         void ShowMidgameAd(Action onDone);
 
+        /// <summary>Можно ли предлагать рекламу за награду.</summary>
+        bool RewardedAvailable { get; }
+
+        /// <summary>Реклама за награду. onResult(true) — досмотрели, награду выдать; false — ошибка/нет рекламы.</summary>
+        void ShowRewardedAd(Action<bool> onResult);
+
         string GetString(string key, string defaultValue);
         void SetString(string key, string value);
-        int GetInt(string key, int defaultValue);
-        void SetInt(string key, int value);
     }
 
     public static class GamePlatform
@@ -53,6 +58,8 @@ namespace WordsBlocks.Platform
         public void GameplayStop() { }
         public void HappyTime() { }
         public void ShowMidgameAd(Action onDone) => onDone();
+        public bool RewardedAvailable => false;
+        public void ShowRewardedAd(Action<bool> onResult) => onResult(false);
 
         public string GetString(string key, string defaultValue) => PlayerPrefs.GetString(key, defaultValue);
 

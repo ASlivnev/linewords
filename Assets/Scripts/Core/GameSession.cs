@@ -7,15 +7,21 @@ namespace WordsBlocks.Core
     /// <summary>Один шаг каскада: найденные совпадения, удалённые клетки и сдвиг кубиков.</summary>
     public sealed class CascadeStep
     {
+        /// <summary>Шаг — это действие бустера (а не совпадение): совпадений нет, только удаление.</summary>
+        public bool IsBooster;
+
         public List<Match> Matches { get; } = new List<Match>();
         public List<Block> Removed { get; } = new List<Block>();
         public List<BlockMove> Moves { get; } = new List<BlockMove>();
     }
 
+    /// <summary>Итог хода: выстрела (Block != null) или применения бустера (Booster != null).</summary>
     public sealed class ShotResult
     {
         public Block Block;
         public CellPos Landed;
+        public BoosterType? Booster;
+        public int WinBonus;
         public List<CascadeStep> Steps { get; } = new List<CascadeStep>();
         public int ScoreGained;
         public bool Won;
@@ -75,7 +81,57 @@ namespace WordsBlocks.Core
             result.Landed = new CellPos(column, row);
             Shots++;
             Next = CreateBlock();
+            Resolve(result);
+            return result;
+        }
 
+        /// <summary>Есть ли что убирать бустером в выбранной клетке/строке/столбце.</summary>
+        public bool CanUseBooster(BoosterType type, CellPos target) => !IsOver && BoosterCells(type, target).Count > 0;
+
+        /// <summary>Применить бустер. target: клетка (молоток), строка target.Row (стрела) или столбец target.Col (пушка).</summary>
+        public ShotResult UseBooster(BoosterType type, CellPos target)
+        {
+            if (IsOver) return null;
+            var cells = BoosterCells(type, target);
+            if (cells.Count == 0) return null;
+
+            var result = new ShotResult { Booster = type, Landed = target };
+            var step = new CascadeStep { IsBooster = true };
+            foreach (var p in cells) step.Removed.Add(Grid[p]);
+            Grid.Remove(cells);
+            step.Moves.AddRange(Grid.ApplyGravity());
+            result.Steps.Add(step);
+            Resolve(result);
+            return result;
+        }
+
+        private List<CellPos> BoosterCells(BoosterType type, CellPos target)
+        {
+            var cells = new List<CellPos>();
+            switch (type)
+            {
+                case BoosterType.Hammer:
+                    if (InGrid(target) && Grid[target] != null) cells.Add(target);
+                    break;
+                case BoosterType.Row:
+                    if (target.Row >= 0 && target.Row < Grid.Rows)
+                        for (var c = 0; c < Grid.Columns; c++)
+                            if (Grid[c, target.Row] != null) cells.Add(new CellPos(c, target.Row));
+                    break;
+                case BoosterType.Column:
+                    if (target.Col >= 0 && target.Col < Grid.Columns)
+                        for (var r = 0; r < Grid.Rows; r++)
+                            if (Grid[target.Col, r] != null) cells.Add(new CellPos(target.Col, r));
+                    break;
+            }
+            return cells;
+        }
+
+        private bool InGrid(CellPos p) => p.Col >= 0 && p.Col < Grid.Columns && p.Row >= 0 && p.Row < Grid.Rows;
+
+        /// <summary>Каскад совпадений после изменения поля, затем проверка победы/поражения.</summary>
+        private void Resolve(ShotResult result)
+        {
             var chain = 0;
             while (true)
             {
@@ -95,11 +151,19 @@ namespace WordsBlocks.Core
                 if (matches.Any(m => m.Kind == MatchKind.Word && m.Word == Target)) result.Won = true;
             }
 
+            if (result.Won)
+            {
+                result.WinBonus = Target.Length * BoosterConfig.WinBonusPerLetter;
+                result.ScoreGained += result.WinBonus;
+                IsWon = true;
+            }
+            else if (Grid.IsFull)
+            {
+                IsLost = true;
+            }
+
             Score += result.ScoreGained;
-            if (result.Won) IsWon = true;
-            else if (Grid.IsFull) IsLost = true;
             result.Lost = IsLost;
-            return result;
         }
 
         private static int ScoreFor(List<Match> matches)

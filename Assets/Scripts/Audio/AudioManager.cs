@@ -14,6 +14,7 @@ namespace WordsBlocks.Audio
         Win,
         Lose,
         Click,
+        Booster,
     }
 
     /// <summary>Фоновая музыка + звуки. Состояние «без звука» сохраняется между запусками.</summary>
@@ -56,6 +57,7 @@ namespace WordsBlocks.Audio
             _clips = new AudioClip[Enum.GetValues(typeof(Sfx)).Length];
             _clips[(int)Sfx.Shot] = Clip("shot", Synth.Blip(420f, 820f, 0.09f, 0.35f));
             _clips[(int)Sfx.Click] = Clip("click", Synth.Blip(700f, 900f, 0.05f, 0.25f));
+            _clips[(int)Sfx.Booster] = Clip("booster", Synth.Blip(520f, 140f, 0.22f, 0.45f));
             _clips[(int)Sfx.Clear] = Clip("clear", Synth.Notes(new[] { 76, 83 }, 0.07f, 0.25f, 0.25f));
             _clips[(int)Sfx.Word] = Clip("word", Synth.Notes(new[] { 72, 76, 79, 84 }, 0.08f, 0.35f, 0.22f));
             _clips[(int)Sfx.Win] = Clip("win", Synth.Notes(new[] { 72, 76, 79, 84, 88, 91 }, 0.1f, 0.5f, 0.22f));

@@ -245,6 +245,109 @@ namespace WordsBlocks.Tests
             for (var i = 0; i < 100; i++) Assert.AreEqual('А', gen.Next());
         }
 
+        private sealed class MemoryStore : IKeyValueStore
+        {
+            public readonly Dictionary<string, int> Ints = new Dictionary<string, int>();
+            public int GetInt(string key, int defaultValue) => Ints.TryGetValue(key, out var v) ? v : defaultValue;
+            public void SetInt(string key, int value) => Ints[key] = value;
+        }
+
+        private GameSession BoosterSession()
+        {
+            var settings = DifficultyPresets.Easy.Clone();
+            settings.SameColorToClear = 99;
+            settings.SameLetterToClear = 99;
+            var session = new GameSession(settings, new SetLookup(), new Dictionary<char, float> { { 'Ж', 1f } }, 6,
+                "ЖУКИ", new System.Random(1));
+            // 4x6: столбцы 0..3 по 3 кубика.
+            for (var c = 0; c < 4; c++)
+            for (var r = 0; r < 3; r++)
+                session.Grid[c, r] = B("АБВГДЕЗИКЛМН"[c * 3 + r], c);
+            return session;
+        }
+
+        [Test]
+        public void Hammer_RemovesOneTile_AndColumnCompacts()
+        {
+            var s = BoosterSession();
+            var res = s.UseBooster(BoosterType.Hammer, new CellPos(1, 0));
+            Assert.IsTrue(res.Steps[0].IsBooster);
+            Assert.AreEqual(1, res.Steps[0].Removed.Count);
+            Assert.AreEqual('Д', s.Grid[1, 0].Letter);
+            Assert.IsNull(s.Grid[1, 2]);
+        }
+
+        [Test]
+        public void Hammer_OnEmptyCell_DoesNothing()
+        {
+            var s = BoosterSession();
+            Assert.IsFalse(s.CanUseBooster(BoosterType.Hammer, new CellPos(0, 5)));
+            Assert.IsNull(s.UseBooster(BoosterType.Hammer, new CellPos(0, 5)));
+        }
+
+        [Test]
+        public void Arrow_RemovesRow_AndBlocksBelowMoveUp()
+        {
+            var s = BoosterSession();
+            var res = s.UseBooster(BoosterType.Row, new CellPos(2, 0));
+            Assert.AreEqual(4, res.Steps[0].Removed.Count);
+            for (var c = 0; c < 4; c++)
+            {
+                Assert.IsNotNull(s.Grid[c, 1]);
+                Assert.IsNull(s.Grid[c, 2]);
+            }
+        }
+
+        [Test]
+        public void Cannon_RemovesWholeColumn()
+        {
+            var s = BoosterSession();
+            var res = s.UseBooster(BoosterType.Column, new CellPos(3, -1));
+            Assert.AreEqual(3, res.Steps[0].Removed.Count);
+            Assert.IsNull(s.Grid[3, 0]);
+            Assert.IsNotNull(s.Grid[2, 0]);
+        }
+
+        [Test]
+        public void Booster_CanTriggerCascade_AndWin()
+        {
+            // Столбец сверху вниз: Ж У Х К И. Молоток убирает Х — складывается цель ЖУКИ.
+            var settings = DifficultyPresets.Easy.Clone();
+            settings.SameColorToClear = 99;
+            settings.SameLetterToClear = 99;
+            var s = new GameSession(settings, new SetLookup(), new Dictionary<char, float> { { 'Ж', 1f } }, 6, "ЖУКИ",
+                new System.Random(1));
+            var letters = "ЖУХКИ";
+            for (var r = 0; r < letters.Length; r++) s.Grid[0, r] = B(letters[r], r % 2);
+            var res = s.UseBooster(BoosterType.Hammer, new CellPos(0, 2));
+            Assert.IsTrue(res.Won);
+            Assert.AreEqual("ЖУКИ".Length * BoosterConfig.WinBonusPerLetter, res.WinBonus);
+            Assert.GreaterOrEqual(res.ScoreGained, res.WinBonus);
+        }
+
+        [Test]
+        public void Wallet_FreeFirst_ThenOwned_AndPersists()
+        {
+            var store = new MemoryStore();
+            var w = new Wallet(store);
+            w.StartRound();
+            Assert.AreEqual(BoosterConfig.FreePerRound, w.Available(BoosterType.Hammer));
+            Assert.IsTrue(w.TryUse(BoosterType.Hammer));
+            Assert.IsFalse(w.TryUse(BoosterType.Hammer));
+
+            Assert.IsFalse(w.TryBuy(BoosterType.Hammer));
+            w.AddPoints(BoosterConfig.Price(BoosterType.Hammer) + 10);
+            Assert.IsTrue(w.TryBuy(BoosterType.Hammer));
+            Assert.AreEqual(10, w.Points);
+            w.Grant(BoosterType.Row);
+
+            var reloaded = new Wallet(store);
+            Assert.AreEqual(10, reloaded.Points);
+            Assert.AreEqual(1, reloaded.Owned(BoosterType.Hammer));
+            Assert.AreEqual(1, reloaded.Owned(BoosterType.Row));
+            Assert.AreEqual(0, reloaded.Free(BoosterType.Hammer)); // бесплатные — только после StartRound
+        }
+
         [Test]
         public void TargetDeck_NoRepeatsUntilExhausted()
         {

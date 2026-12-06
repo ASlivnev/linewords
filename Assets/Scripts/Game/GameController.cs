@@ -17,6 +17,7 @@ namespace WordsBlocks.Game
     {
         private const float Margin = 30f;
         private const float PortraitHudHeight = 330f;
+        private const float BoosterBarHeight = 150f;
 
         private ScreenAdapter _screen;
         private RectTransform _root;
@@ -26,6 +27,10 @@ namespace WordsBlocks.Game
         private BoardView _board;
         private HudView _hud;
         private WordPopup _popup;
+        private BoosterBar _boosters;
+        private BoosterShop _shop;
+        private BoosterType? _pendingBooster;
+        private Wallet _wallet;
         private bool _busy;
         private bool _relayoutPending;
         private System.Random _random;
@@ -75,6 +80,8 @@ namespace WordsBlocks.Game
         {
             Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}");
             AudioManager.Instance.LoadSettings();
+            _wallet = new Wallet(GamePlatform.Current);
+            _wallet.Changed += OnWalletChanged;
             LoadLanguage(LanguageRegistry.Current);
             ShowMenu();
         }
@@ -103,6 +110,9 @@ namespace WordsBlocks.Game
             _board = null;
             _hud = null;
             _popup = null;
+            _boosters = null;
+            _shop = null;
+            _pendingBooster = null;
         }
 
         private void ShowMenu()
@@ -133,11 +143,14 @@ namespace WordsBlocks.Game
             }
             _session = new GameSession(difficulty, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength, target, _random);
 
+            _wallet.StartRound();
             _board = BoardView.Create(_root);
-            _board.ColumnClicked += OnColumnClicked;
+            _board.CellClicked += OnCellClicked;
             _hud = HudView.Create(_root, ShowMenu, Restart, NewWord);
             _hud.Bind(_lang, target);
+            _boosters = BoosterBar.Create(_root, OnBoosterClicked);
             _popup = WordPopup.Create(_root);
+            OnWalletChanged();
 
             Relayout();
             GamePlatform.Current.GameplayStart();
@@ -188,41 +201,148 @@ namespace WordsBlocks.Game
 
             if (_screen.IsLandscape)
             {
+                // Слева колонка: кнопки, очки, цель, внизу бустеры. Справа поле.
                 var hudW = Mathf.Clamp(full.width * 0.34f, 420f, 640f);
-                _hud.LayoutLandscape(new Rect(full.xMin, full.yMin, hudW, full.height));
+                var barH = Mathf.Min(BoosterBarHeight, full.height * 0.18f);
+                _hud.LayoutLandscape(new Rect(full.xMin, full.yMin + barH + Margin, hudW, full.height - barH - Margin));
+                _boosters.Layout(new Rect(full.xMin, full.yMin, hudW, barH));
                 boardArea = new Rect(full.xMin + hudW + Margin, full.yMin, full.width - hudW - Margin, full.height);
             }
             else
             {
+                // Сверху панель, снизу бустеры, между ними поле.
                 var hudH = Mathf.Min(PortraitHudHeight, full.height * 0.25f);
+                var barH = Mathf.Min(BoosterBarHeight, full.height * 0.1f);
                 _hud.LayoutPortrait(new Rect(full.xMin, full.yMax - hudH, full.width, hudH));
-                boardArea = new Rect(full.xMin, full.yMin, full.width, full.height - hudH - Margin);
+                _boosters.Layout(new Rect(full.xMin, full.yMin, full.width, barH));
+                var top = full.yMax - hudH - Margin;
+                var bottom = full.yMin + barH + Margin;
+                boardArea = new Rect(full.xMin, bottom, full.width, top - bottom);
             }
 
             _board.Build(_difficulty.Columns, _difficulty.Rows, boardArea.size);
             ((RectTransform)_board.transform).anchoredPosition = boardArea.center;
             _board.Restore(_session.Grid, _session.IsOver ? null : _session.Next);
             _board.SetInteractable(!_session.IsOver);
+            _board.SetHint(BoosterHint());
+            _boosters.Refresh(_wallet, _pendingBooster);
         }
 
-        private void OnColumnClicked(int column)
+        private void OnWalletChanged()
         {
-            if (_busy || _session == null || !_session.CanShoot(column)) return;
-            StartCoroutine(PlayShot(column));
+            if (_hud != null) _hud.SetScore(_wallet.Points);
+            if (_boosters != null) _boosters.Refresh(_wallet, _pendingBooster);
         }
 
-        private IEnumerator PlayShot(int column)
+        private void OnCellClicked(int column, int row)
         {
+            if (_busy || _session == null || _session.IsOver) return;
+
+            if (_pendingBooster is BoosterType booster)
+            {
+                TryUseBooster(booster, new CellPos(column, row));
+                return;
+            }
+
+            if (!_session.CanShoot(column)) return;
+            StartCoroutine(PlayTurn(_session.Shoot(column)));
+        }
+
+        // ---------- Бустеры ----------
+
+        private void OnBoosterClicked(BoosterType type)
+        {
+            if (_busy || _session == null || _session.IsOver) return;
+            AudioManager.Instance?.Play(Sfx.Click);
+
+            if (_pendingBooster == type) SetPendingBooster(null); // повторное нажатие — отмена
+            else if (_wallet.Available(type) > 0) SetPendingBooster(type);
+            else OpenShop(type);
+        }
+
+        private void SetPendingBooster(BoosterType? type)
+        {
+            _pendingBooster = type;
+            _board.SetHint(BoosterHint());
+            _boosters.Refresh(_wallet, _pendingBooster);
+        }
+
+        private string BoosterHint()
+        {
+            if (_pendingBooster == null) return null;
+            return _lang.Tr("pick_" + _pendingBooster.Value.ToString().ToLowerInvariant());
+        }
+
+        private void TryUseBooster(BoosterType type, CellPos target)
+        {
+            if (!_session.CanUseBooster(type, target)) return; // пустая клетка/строка/столбец — ждём другой выбор
+            if (!_wallet.TryUse(type))
+            {
+                SetPendingBooster(null);
+                return;
+            }
+
+            SetPendingBooster(null);
+            StartCoroutine(PlayTurn(_session.UseBooster(type, target)));
+        }
+
+        private void OpenShop(BoosterType type)
+        {
+            SetPendingBooster(null);
+            _shop = BoosterShop.Create(_root, _lang, type, _wallet, GamePlatform.Current.RewardedAvailable,
+                onBuy: () =>
+                {
+                    if (!_wallet.TryBuy(type)) return;
+                    AudioManager.Instance?.Play(Sfx.Clear);
+                    CloseShop();
+                    SetPendingBooster(type); // сразу предлагаем применить купленное
+                },
+                onWatchAd: done => GamePlatform.Current.ShowRewardedAd(ok =>
+                {
+                    if (ok)
+                    {
+                        _wallet.Grant(type);
+                        CloseShop();
+                        SetPendingBooster(type);
+                    }
+                    done(ok);
+                }),
+                onClose: CloseShop);
+        }
+
+        private void CloseShop()
+        {
+            if (_shop != null) Destroy(_shop.gameObject);
+            _shop = null;
+        }
+
+        // ---------- Проигрывание хода ----------
+
+        /// <summary>Анимирует ход: выстрел или бустер, затем каскад совпадений.</summary>
+        private IEnumerator PlayTurn(ShotResult result)
+        {
+            if (result == null) yield break;
             _busy = true;
             _board.SetInteractable(false);
             var audio = AudioManager.Instance;
 
-            var result = _session.Shoot(column);
-            audio?.Play(Sfx.Shot);
-            yield return _board.AnimateShot(result.Block, result.Landed);
+            if (result.Block != null)
+            {
+                audio?.Play(Sfx.Shot);
+                yield return _board.AnimateShot(result.Block, result.Landed);
+            }
 
             foreach (var step in result.Steps)
             {
+                if (step.IsBooster)
+                {
+                    audio?.Play(Sfx.Booster);
+                    yield return _board.AnimateHighlight(step.Removed);
+                    yield return _board.AnimateRemove(step.Removed);
+                    yield return _board.AnimateMoves(step.Moves);
+                    continue;
+                }
+
                 var hasWord = step.Matches.Any(m => m.Kind == MatchKind.Word);
                 audio?.Play(hasWord ? Sfx.Word : Sfx.Clear);
                 yield return _board.AnimateHighlight(step.Removed);
@@ -232,7 +352,7 @@ namespace WordsBlocks.Game
                 yield return _board.AnimateMoves(step.Moves);
             }
 
-            _hud.SetScore(_session.Score);
+            _wallet.AddPoints(result.ScoreGained);
             for (var c = 0; c < _session.Grid.Columns; c++)
                 _board.SetColumnBlocked(c, _session.Grid.IsColumnFull(c));
 
@@ -253,7 +373,7 @@ namespace WordsBlocks.Game
             }
             else
             {
-                _board.SetNext(_session.Next);
+                if (result.Block != null) _board.SetNext(_session.Next);
                 _board.SetInteractable(true);
             }
         }
@@ -263,8 +383,9 @@ namespace WordsBlocks.Game
             var won = _session.IsWon;
             var target = _session.Target;
             var title = _lang.Tr(won ? "win_title" : "lose_title");
+            var bonus = target.Length * BoosterConfig.WinBonusPerLetter;
             var text = won
-                ? _lang.Tr("win_text", target, _session.Shots, _session.Score)
+                ? _lang.Tr("win_text", target, _session.Shots, _session.Score, bonus)
                 : _lang.Tr("lose_text", target, _session.Score);
             GamePlatform.Current.GameplayStop();
             if (won && _difficulty.Id == DifficultyPresets.Hard.Id) GamePlatform.Current.HappyTime();

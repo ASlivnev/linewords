@@ -18,6 +18,52 @@ namespace WordsBlocks.View
         public static Sprite NewWord => _newWord != null ? _newWord : _newWord = Draw(SkipForward);
 
         private static Sprite _newWord;
+        private static Sprite _hammer;
+        private static Sprite _arrow;
+        private static Sprite _cannon;
+
+        public static Sprite Hammer => _hammer != null ? _hammer : _hammer = Draw(HammerShape);
+        public static Sprite Arrow => _arrow != null ? _arrow : _arrow = Draw(ArrowShape);
+        public static Sprite Cannon => _cannon != null ? _cannon : _cannon = Draw(CannonShape);
+
+        // Молоток: рукоять по диагонали и бойок поперёк неё.
+        private static bool HammerShape(Vector2 p)
+        {
+            var axis = new Vector2(0.7071f, 0.7071f);
+            var normal = new Vector2(-0.7071f, 0.7071f);
+            var handleCenter = new Vector2(52f, 52f);
+            if (InBox(p, handleCenter, axis, 40f, 7f)) return true;
+            var headCenter = handleCenter + axis * 36f;
+            return InBox(p, headCenter, normal, 32f, 15f);
+        }
+
+        // Стрела: горизонтальное древко, наконечник справа, оперение слева.
+        private static bool ArrowShape(Vector2 p)
+        {
+            if (p.x >= 22f && p.x <= 92f && Mathf.Abs(p.y - 64f) <= 6f) return true;
+            if (InTriangle(p, new Vector2(84f, 38f), new Vector2(84f, 90f), new Vector2(118f, 64f))) return true;
+            if (InTriangle(p, new Vector2(10f, 40f), new Vector2(34f, 64f), new Vector2(26f, 64f)) ||
+                InTriangle(p, new Vector2(10f, 88f), new Vector2(34f, 64f), new Vector2(26f, 64f))) return true;
+            return InTriangle(p, new Vector2(10f, 40f), new Vector2(22f, 40f), new Vector2(34f, 64f)) ||
+                   InTriangle(p, new Vector2(10f, 88f), new Vector2(22f, 88f), new Vector2(34f, 64f));
+        }
+
+        // Пушка: ствол вверх, дульное кольцо, колесо и лафет снизу.
+        private static bool CannonShape(Vector2 p)
+        {
+            if (Mathf.Abs(p.x - 64f) <= 14f && p.y >= 40f && p.y <= 104f) return true;
+            if (Mathf.Abs(p.x - 64f) <= 19f && Mathf.Abs(p.y - 104f) <= 7f) return true;
+            if (Vector2.Distance(p, new Vector2(64f, 34f)) <= 20f) return true;
+            return Mathf.Abs(p.x - 64f) <= 38f && Mathf.Abs(p.y - 18f) <= 7f;
+        }
+
+        private static bool InBox(Vector2 p, Vector2 center, Vector2 axis, float halfLength, float halfWidth)
+        {
+            var d = p - center;
+            var along = Vector2.Dot(d, axis);
+            var across = Vector2.Dot(d, new Vector2(-axis.y, axis.x));
+            return Mathf.Abs(along) <= halfLength && Mathf.Abs(across) <= halfWidth;
+        }
 
         // «Следующий» ⏭: два треугольника и черта.
         private static bool SkipForward(Vector2 p)

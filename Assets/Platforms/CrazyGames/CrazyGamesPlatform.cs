@@ -74,6 +74,33 @@ public sealed class CrazyGamesPlatform : IGamePlatform
         }
     }
 
+    public bool RewardedAvailable => true;
+
+    public void ShowRewardedAd(Action<bool> onResult)
+    {
+        // Реклама посреди раунда — это перерыв: сообщаем площадке и возобновляем после.
+        var wasPlaying = _inGameplay;
+        GameplayStop();
+        var done = false;
+        void Finish(bool rewarded)
+        {
+            if (done) return;
+            done = true;
+            if (wasPlaying) GameplayStart();
+            onResult(rewarded);
+        }
+
+        try
+        {
+            CrazySDK.Ad.RequestAd(CrazyAdType.Rewarded, null, error => Finish(false), () => Finish(true));
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            Finish(false);
+        }
+    }
+
     public string GetString(string key, string defaultValue) => CrazySDK.Data.GetString(key, defaultValue);
     public void SetString(string key, string value) => CrazySDK.Data.SetString(key, value);
     public int GetInt(string key, int defaultValue) => CrazySDK.Data.GetInt(key, defaultValue);

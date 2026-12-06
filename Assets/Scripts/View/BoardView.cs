@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using WordsBlocks.Core;
 
@@ -14,7 +15,8 @@ namespace WordsBlocks.View
         private const float Gap = 8f;
 
         private readonly Dictionary<int, BlockView> _views = new Dictionary<int, BlockView>();
-        private readonly List<Button> _columnButtons = new List<Button>();
+        private BoardInput _input;
+        private Text _hint;
         private readonly List<Image> _columnHints = new List<Image>();
 
         private RectTransform _blocksRoot;
@@ -24,7 +26,8 @@ namespace WordsBlocks.View
         private float _cell;
         private float _shooterY;
 
-        public event Action<int> ColumnClicked;
+        /// <summary>Нажатие по полю: столбец и строка (row = -1, если нажали ниже поля — в зону пушки).</summary>
+        public event Action<int, int> CellClicked;
 
         public static BoardView Create(Transform parent) =>
             UiFactory.Rect("Board", parent).gameObject.AddComponent<BoardView>();
@@ -34,7 +37,6 @@ namespace WordsBlocks.View
         {
             UiFactory.DestroyChildren(transform);
             _views.Clear();
-            _columnButtons.Clear();
             _columnHints.Clear();
             _columns = columns;
             _rows = rows;
@@ -79,23 +81,39 @@ namespace WordsBlocks.View
             launcher.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, _shooterY),
                 new Vector2(columns * _cell, _cell * 0.9f));
 
-            // Прозрачные кнопки на всю высоту столбца + зону пушки.
-            var inputRoot = UiFactory.Rect("ColumnInput", _blocksRoot);
-            inputRoot.Place(new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            _hint = UiFactory.Text("Hint", _blocksRoot, "", Mathf.RoundToInt(Mathf.Clamp(_cell * 0.3f, 28f, 48f)),
+                Palette.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _hint.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, _shooterY),
+                new Vector2(columns * _cell, _cell * 0.9f));
+            _hint.gameObject.SetActive(false);
+
+            // Одна прозрачная зона ввода на всё поле + зону пушки; клетку вычисляем по точке нажатия.
             var top = rows * 0.5f * _cell + Padding;
             var bottom = _shooterY - _cell * 0.6f;
-            for (var c = 0; c < columns; c++)
-            {
-                var column = c;
-                var img = UiFactory.Image($"Column_{c}", inputRoot, new Color(0f, 0f, 0f, 0f), false);
-                img.raycastTarget = true;
-                img.rectTransform.Place(new Vector2(0.5f, 0.5f),
-                    new Vector2(CellPosition(c, 0).x, (top + bottom) * 0.5f), new Vector2(_cell, top - bottom));
-                var btn = img.gameObject.AddComponent<Button>();
-                btn.transition = Selectable.Transition.None;
-                btn.onClick.AddListener(() => ColumnClicked?.Invoke(column));
-                _columnButtons.Add(btn);
-            }
+            var inputImg = UiFactory.Image("Input", _blocksRoot, new Color(0f, 0f, 0f, 0f), false);
+            inputImg.raycastTarget = true;
+            inputImg.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, (top + bottom) * 0.5f),
+                new Vector2(columns * _cell, top - bottom));
+            _input = inputImg.gameObject.AddComponent<BoardInput>();
+            _input.Clicked = OnInputClicked;
+        }
+
+        private void OnInputClicked(Vector2 localInBlocks)
+        {
+            var col = Mathf.FloorToInt(localInBlocks.x / _cell + _columns * 0.5f);
+            if (col < 0 || col >= _columns) return;
+            var fromTop = _rows * 0.5f * _cell - localInBlocks.y;
+            var row = fromTop >= 0f && fromTop < _rows * _cell ? Mathf.FloorToInt(fromTop / _cell) : -1;
+            CellClicked?.Invoke(col, row);
+        }
+
+        /// <summary>Подсказка в зоне пушки (например, «Выбери строку»); null — показать следующий кубик.</summary>
+        public void SetHint(string text)
+        {
+            var on = !string.IsNullOrEmpty(text);
+            _hint.text = text ?? "";
+            _hint.gameObject.SetActive(on);
+            if (_nextPreview != null) _nextPreview.gameObject.SetActive(!on);
         }
 
         /// <summary>Расставляет кубики по текущему состоянию поля (после перестройки под новый экран).</summary>
@@ -122,7 +140,7 @@ namespace WordsBlocks.View
 
         public void SetInteractable(bool value)
         {
-            foreach (var b in _columnButtons) b.interactable = value;
+            if (_input != null) _input.Interactable = value;
         }
 
         public void SetColumnBlocked(int col, bool blocked) =>
@@ -134,6 +152,7 @@ namespace WordsBlocks.View
             if (block == null) return;
             _nextPreview = BlockView.Create(_blocksRoot, block, _cell - Gap);
             _nextPreview.Rect.anchoredPosition = new Vector2(0f, _shooterY);
+            if (_hint != null && _hint.gameObject.activeSelf) _nextPreview.gameObject.SetActive(false);
             StartCoroutine(Tween.Scale(_nextPreview.transform, 0.3f, 1f, 0.18f, Tween.EaseOutBack));
         }
 
@@ -203,6 +222,23 @@ namespace WordsBlocks.View
                 if (_views.TryGetValue(m.Block.Id, out var v))
                     StartCoroutine(Tween.Move(v.Rect, CellPosition(m.To.Col, m.To.Row), duration));
             yield return new WaitForSeconds(duration);
+        }
+    }
+
+    /// <summary>Приёмник нажатий по полю: переводит точку экрана в координаты слоя кубиков.</summary>
+    public sealed class BoardInput : MonoBehaviour, IPointerClickHandler
+    {
+        public Action<Vector2> Clicked;
+        public bool Interactable = true;
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (!Interactable) return;
+            var rt = (RectTransform)transform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, eventData.position,
+                    eventData.pressEventCamera, out var local)) return;
+            // Пивот в центре; переводим в координаты родителя (слоя кубиков).
+            Clicked?.Invoke(local + rt.anchoredPosition);
         }
     }
 }
