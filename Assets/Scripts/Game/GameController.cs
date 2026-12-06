@@ -37,6 +37,13 @@ namespace WordsBlocks.Game
         private bool _tutorialActive;
         private int _tutorialColumn;
         private ShotResult _tutorialLastTurn;
+
+        // Рекорд: сколько целевых слов собрано за одну игру (отдельно по сложностям).
+        private int _bestWords;
+        private int _bestAtGameStart;
+        private bool _recordCelebrated;
+
+        private static string BestWordsKey(DifficultySettings d) => $"WordsBlocks.BestWords.{d.Id}";
         private Rect _hudArea;
         private bool _busy;
         private bool _relayoutPending;
@@ -209,6 +216,9 @@ namespace WordsBlocks.Game
                 scripted);
 
             _wallet.StartRound();
+            _bestWords = GamePlatform.Current.GetInt(BestWordsKey(difficulty), 0);
+            _bestAtGameStart = _bestWords;
+            _recordCelebrated = false;
             _board = BoardView.Create(_root);
             _board.CellClicked += OnCellClicked;
             _hud = HudView.Create(_root, ShowMenu, Restart, NewWord);
@@ -416,7 +426,14 @@ namespace WordsBlocks.Game
                 audio?.Play(hasWord ? Sfx.Word : Sfx.Clear);
                 yield return _board.AnimateHighlight(step.Removed);
                 foreach (var m in step.Matches.Where(m => m.Kind == MatchKind.Word))
-                    yield return _popup.Show(_lang, m.Word, m.Word == _session.Target);
+                {
+                    var isTarget = m.Word == _session.Target;
+                    // У собранной цели — счёт слов за игру и рекорд (в обучении не показываем).
+                    var stats = isTarget && !_tutorialActive
+                        ? _lang.Tr("words_solved", _session.Solved, Mathf.Max(_bestWords, _session.Solved))
+                        : null;
+                    yield return _popup.Show(_lang, m.Word, isTarget, stats);
+                }
                 yield return _board.AnimateRemove(step.Removed);
                 yield return _board.AnimateMoves(step.Moves);
             }
@@ -438,9 +455,19 @@ namespace WordsBlocks.Game
                 yield break;
             }
 
+            if (result.Won)
+            {
+                // Цель собрана — игра продолжается на том же поле с новой целью.
+                audio?.Play(Sfx.Win);
+                UpdateRecord();
+                var next = PickTarget(_difficulty, _session.Target);
+                _session.SetTarget(next);
+                _hud.SetTarget(next);
+            }
+
             if (_session.IsOver)
             {
-                audio?.Play(_session.IsWon ? Sfx.Win : Sfx.Lose);
+                audio?.Play(Sfx.Lose);
                 yield return new WaitForSeconds(0.3f);
                 _busy = false;
                 ShowResult();
@@ -580,24 +607,30 @@ namespace WordsBlocks.Game
 
         private static void MarkTutorialDone() => GamePlatform.Current.SetInt(TutorialDoneKey, 1);
 
+        private void UpdateRecord()
+        {
+            if (_session.Solved <= _bestWords) return;
+            _bestWords = _session.Solved;
+            GamePlatform.Current.SetInt(BestWordsKey(_difficulty), _bestWords);
+            // Конфетти на площадке — один раз за игру, когда побит прежний (ненулевой) рекорд.
+            if (!_recordCelebrated && _bestAtGameStart > 0)
+            {
+                _recordCelebrated = true;
+                GamePlatform.Current.HappyTime();
+            }
+        }
+
+        /// <summary>Экран конца игры (поле заполнено): собрано слов, рекорд, очки.</summary>
         private void ShowResult()
         {
-
-            var won = _session.IsWon;
-            var target = _session.Target;
-            var title = _lang.Tr(won ? "win_title" : "lose_title");
-            var bonus = target.Length * BoosterConfig.WinBonusPerLetter;
-            var text = won
-                ? _lang.Tr("win_text", target, _session.Shots, _session.Score, bonus)
-                : _lang.Tr("lose_text", target, _session.Score);
+            var newRecord = _session.Solved > _bestAtGameStart;
+            var text = _lang.Tr("lose_text", _session.Solved, _bestWords, _session.Score);
+            if (newRecord) text += "\n" + _lang.Tr("new_record");
             GamePlatform.Current.GameplayStop();
-            if (won && _difficulty.Id == DifficultyPresets.Hard.Id) GamePlatform.Current.HappyTime();
 
-            // После победы — новое слово, после поражения — то же самое.
-            // Между раундами — межраундовая реклама (площадка сама решает, показывать ли её).
-            ResultScreen.Create(_root, title, text, won ? Palette.Accent : Palette.BlockColor(0), _lang,
-                () => AfterBreak(() => StartRound(_difficulty, won ? null : target)),
-                () => AfterBreak(ShowMenu));
+            // Между играми — межраундовая реклама (площадка сама решает, показывать ли её).
+            ResultScreen.Create(_root, _lang.Tr("lose_title"), text, newRecord ? Palette.Accent : Palette.BlockColor(0),
+                _lang, () => AfterBreak(() => StartRound(_difficulty)), () => AfterBreak(ShowMenu));
         }
 
         private bool _adInProgress;

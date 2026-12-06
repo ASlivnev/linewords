@@ -23,13 +23,10 @@
     { "k": "score", "v": "Points: {0}" },
     { "k": "next", "v": "Next" },
     { "k": "menu", "v": "Menu" },
-    { "k": "continue", "v": "Continue" },
     { "k": "play_again", "v": "Next" },
-    { "k": "win_title", "v": "You win!" },
-    { "k": "win_text", "v": "You built «{0}» in {1} moves.\nRound points: {2} (bonus +{3})" },
     { "k": "lose_title", "v": "Board is full" },
-    { "k": "lose_text", "v": "You couldn't build «{0}».\nRound points: {1}" },
-    { "k": "target_word", "v": "Round goal!" },
+    { "k": "lose_text", "v": "Words built: {0}\nBest: {1}\nPoints this game: {2}" },
+    { "k": "target_word", "v": "Goal complete!" },
     { "k": "no_definition", "v": "No definition found." },
     { "k": "booster_hammer", "v": "Hammer" },
     { "k": "booster_hammer_desc", "v": "Removes any single tile" },
@@ -61,6 +58,9 @@
     { "k": "tut_color_done", "v": "Colors matched — the blocks are gone!" },
     { "k": "tut_letter_hint", "v": "3 identical letters in a row disappear too. Add a third «{0}»." },
     { "k": "tut_letter_done", "v": "Identical letters are gone! Colors and letters work both horizontally and vertically." },
+    { "k": "ok", "v": "OK" },
+    { "k": "words_solved", "v": "Words built: {0} · Best: {1}" },
+    { "k": "new_record", "v": "New record!" },
     { "k": "credits", "v": "Dictionary: Wiktionary (CC BY-SA), wiktextract / kaikki.org" }
   ]
 }

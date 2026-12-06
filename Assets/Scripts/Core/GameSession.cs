@@ -24,6 +24,7 @@ namespace WordsBlocks.Core
         public int WinBonus;
         public List<CascadeStep> Steps { get; } = new List<CascadeStep>();
         public int ScoreGained;
+        /// <summary>Ход собрал целевое слово (игра при этом продолжается — нужно выдать новую цель).</summary>
         public bool Won;
         public bool Lost;
     }
@@ -40,13 +41,17 @@ namespace WordsBlocks.Core
 
         public DifficultySettings Settings { get; }
         public GridModel Grid { get; }
-        public string Target { get; }
+        public string Target { get; private set; }
         public Block Next { get; private set; }
         public int Score { get; private set; }
         public int Shots { get; private set; }
-        public bool IsWon { get; private set; }
         public bool IsLost { get; private set; }
-        public bool IsOver => IsWon || IsLost;
+
+        /// <summary>Игра заканчивается только проигрышем (поле заполнено). Собранная цель сменяется новой.</summary>
+        public bool IsOver => IsLost;
+
+        /// <summary>Сколько целевых слов собрано за эту игру.</summary>
+        public int Solved { get; private set; }
 
         /// <param name="scripted">Заранее заданные первые кубики (обучение); дальше — случайные.</param>
         public GameSession(DifficultySettings settings, IWordLookup words, IReadOnlyDictionary<char, float> letterWeights,
@@ -96,6 +101,13 @@ namespace WordsBlocks.Core
             Next = CreateBlock();
             Resolve(result);
             return result;
+        }
+
+        /// <summary>Новая цель после того, как предыдущая собрана. Буквы новой цели начинают выпадать чаще.</summary>
+        public void SetTarget(string target)
+        {
+            Target = target;
+            _letters.SetTarget(target);
         }
 
         /// <summary>Есть ли что убирать бустером в выбранной клетке/строке/столбце.</summary>
@@ -168,7 +180,7 @@ namespace WordsBlocks.Core
             {
                 result.WinBonus = Target.Length * BoosterConfig.WinBonusPerLetter;
                 result.ScoreGained += result.WinBonus;
-                IsWon = true;
+                Solved++;
             }
             else if (Grid.IsFull)
             {

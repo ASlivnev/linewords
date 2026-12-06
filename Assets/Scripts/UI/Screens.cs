@@ -93,6 +93,13 @@ namespace WordsBlocks.UI
 
         public void SetScore(int score) => _score.text = _lang.Tr("score", score);
 
+        /// <summary>Новая цель после собранной — с небольшой анимацией.</summary>
+        public void SetTarget(string target)
+        {
+            _targetWord.text = target;
+            StartCoroutine(Tween.Scale(_targetPanel, 1.15f, 1f, 0.3f, Tween.EaseOutBack));
+        }
+
         /// <summary>Панель цели — для подсветки в обучении.</summary>
         public RectTransform TargetPanel => _targetPanel;
 
@@ -145,6 +152,7 @@ namespace WordsBlocks.UI
         private Text _word;
         private Text _tag;
         private Text _definition;
+        private Text _stats;
         private Text _continue;
         private RectTransform _panel;
         private bool _closed;
@@ -174,11 +182,14 @@ namespace WordsBlocks.UI
             popup._word.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(820f, 120f));
 
             popup._definition = UiFactory.Text("Definition", popup._panel, "", 40, Palette.TextDim, TextAnchor.UpperCenter);
-            popup._definition.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -400f), new Vector2(800f, 320f));
+            popup._definition.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -380f), new Vector2(800f, 280f));
             popup._definition.verticalOverflow = VerticalWrapMode.Truncate;
             popup._definition.resizeTextForBestFit = true;
             popup._definition.resizeTextMinSize = 26;
             popup._definition.resizeTextMaxSize = 40;
+
+            popup._stats = UiFactory.Text("Stats", popup._panel, "", 36, Palette.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            popup._stats.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -560f), new Vector2(820f, 56f));
 
             UiFactory.Button("Continue", popup._panel, "", Palette.Button, 44, () => popup._closed = true, out popup._continue)
                 .GetComponent<RectTransform>().Place(new Vector2(0.5f, 0f), new Vector2(0f, 90f), new Vector2(420f, 110f));
@@ -187,14 +198,16 @@ namespace WordsBlocks.UI
             return popup;
         }
 
-        public IEnumerator Show(LanguagePack lang, string word, bool isTarget)
+        /// <param name="stats">Строка под толкованием (счёт собранных слов и рекорд) или null.</param>
+        public IEnumerator Show(LanguagePack lang, string word, bool isTarget, string stats = null)
         {
+            _stats.text = stats ?? "";
             _word.text = word;
             _tag.text = isTarget ? lang.Tr("target_word") : "";
             _definition.text = lang.Words.TryGetDefinition(word, out var d) && !string.IsNullOrEmpty(d)
                 ? d
                 : lang.Tr("no_definition");
-            _continue.text = lang.Tr("continue");
+            _continue.text = lang.Tr("ok");
             _closed = false;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();

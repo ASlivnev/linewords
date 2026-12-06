@@ -216,8 +216,18 @@ namespace WordsBlocks.Tests
             session.Shoot(2);
             var result = session.Shoot(3);
             Assert.IsTrue(result.Won);
-            Assert.IsTrue(session.IsWon);
+            Assert.AreEqual(1, session.Solved);
+            Assert.IsFalse(session.IsOver, "сбор цели не заканчивает игру");
             Assert.IsNull(session.Grid[0, 0]);
+
+            // Новая цель — игра продолжается на том же поле.
+            session.SetTarget("ККК");
+            Assert.AreEqual("ККК", session.Target);
+            Assert.IsTrue(session.CanShoot(0));
+            session.Shoot(0);
+            session.Shoot(1);
+            Assert.IsTrue(session.Shoot(2).Won);
+            Assert.AreEqual(2, session.Solved);
         }
 
         [Test]
