@@ -68,15 +68,6 @@ namespace WordsBlocks.View
                     c = Color.Lerp(c, Color.white, bevel * 0.35f);
                     c = Color.Lerp(c, rim, rimK * 0.9f);
 
-                    // Глянцевый блик — эллипс в верхней части.
-                    var g = new Vector2((p.x - center.x) / (radius * 0.6f), (p.y - (center.y + radius * 0.45f)) / (radius * 0.28f));
-                    var gloss = Mathf.Clamp01((1f - g.sqrMagnitude) * 3f) * Mathf.Clamp01(-d / 6f);
-                    c = Color.Lerp(c, Color.white, gloss * 0.55f);
-
-                    // Маленький блик-«искорка» слева сверху.
-                    var spark = Mathf.Clamp01((1f - Vector2.Distance(p, center + new Vector2(-radius * 0.45f, radius * 0.5f)) / 6f) * 2f);
-                    c = Color.Lerp(c, Color.white, spark * 0.8f);
-
                     result = Over(new Color(c.r, c.g, c.b, a), result);
                 }
 
