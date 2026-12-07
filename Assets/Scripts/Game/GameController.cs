@@ -19,6 +19,9 @@ namespace WordsBlocks.Game
         private const float PortraitHudHeight = 360f;
         private const float BoosterBarHeight = 150f;
 
+        /// <summary>Максимальная ширина игровой колонки в портрете — на широких экранах всё стоит по центру.</summary>
+        private const float PortraitMaxWidth = 1000f;
+
         private ScreenAdapter _screen;
         private RectTransform _root;
         private LanguagePack _lang;
@@ -339,17 +342,24 @@ namespace WordsBlocks.Game
 
             if (_screen.IsLandscape)
             {
-                // Слева колонка: кнопки, очки, цель, внизу бустеры. Справа поле.
+                // Слева колонка: кнопки, очки, цель, внизу бустеры. Справа поле. Вся группа — по центру экрана,
+                // а не разнесена по краям: ширина поля берётся по его реальному размеру (клетка по высоте).
                 var hudW = Mathf.Clamp(full.width * 0.34f, 420f, 640f);
                 var barH = Mathf.Min(BoosterBarHeight, full.height * 0.18f);
-                _hudArea = new Rect(full.xMin, full.yMin + barH + Margin, hudW, full.height - barH - Margin);
+                var cell = (full.height - 28f) / (_difficulty.Rows + 1.6f);
+                var boardW = Mathf.Min(full.width - hudW - Margin, _difficulty.Columns * cell + 28f + Margin * 2f);
+                var groupW = hudW + Margin + boardW;
+                var left = full.center.x - groupW * 0.5f;
+                _hudArea = new Rect(left, full.yMin + barH + Margin, hudW, full.height - barH - Margin);
                 _hud.LayoutLandscape(_hudArea);
-                _boosters.Layout(new Rect(full.xMin, full.yMin, hudW, barH));
-                boardArea = new Rect(full.xMin + hudW + Margin, full.yMin, full.width - hudW - Margin, full.height);
+                _boosters.Layout(new Rect(left, full.yMin, hudW, barH));
+                boardArea = new Rect(left + hudW + Margin, full.yMin, boardW, full.height);
             }
             else
             {
-                // Сверху панель, снизу бустеры, между ними поле.
+                // Сверху панель, снизу бустеры, между ними поле. На широком экране — колонка по центру.
+                if (full.width > PortraitMaxWidth)
+                    full = new Rect(full.center.x - PortraitMaxWidth * 0.5f, full.yMin, PortraitMaxWidth, full.height);
                 var hudH = Mathf.Min(PortraitHudHeight, full.height * 0.25f);
                 var barH = Mathf.Min(BoosterBarHeight, full.height * 0.1f);
                 _hudArea = new Rect(full.xMin, full.yMax - hudH, full.width, hudH);
