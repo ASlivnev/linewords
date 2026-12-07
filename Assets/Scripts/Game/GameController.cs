@@ -19,11 +19,14 @@ namespace WordsBlocks.Game
         private const float PortraitHudHeight = 360f;
         private const float BoosterBarHeight = 150f;
 
-        /// <summary>Максимальная ширина игровой колонки — на широких экранах всё стоит по центру.</summary>
-        private const float PortraitMaxWidth = 1000f;
-
-        /// <summary>Ширина колонки не больше этой доли высоты (на широком мониторе колонка не растягивается).</summary>
-        private const float ColumnWidthToHeight = 0.62f;
+        /// <summary>
+        /// Игровой экран верстается в «мобильных» координатах: ширина 1080, высота — по пропорциям экрана
+        /// в пределах [MinDesignHeight, MaxDesignHeight], и целиком масштабируется под окно. На широком мониторе —
+        /// уменьшенная копия мобильной версии по центру.
+        /// </summary>
+        private const float DesignWidth = 1080f;
+        private const float MinDesignHeight = 1620f;
+        private const float MaxDesignHeight = 2340f;
 
         private ScreenAdapter _screen;
         private RectTransform _root;
@@ -51,6 +54,7 @@ namespace WordsBlocks.Game
 
         private static string BestWordsKey(DifficultySettings d) => $"WordsBlocks.BestWords.{d.Id}";
         private Rect _hudArea;
+        private RectTransform _game; // контейнер игрового экрана (масштабируется целиком)
         private bool _busy;
         private bool _relayoutPending;
         private System.Random _random;
@@ -193,6 +197,7 @@ namespace WordsBlocks.Game
             _board = null;
             _hud = null;
             _popup = null;
+            _game = null;
             _boosters = null;
             _shop = null;
             _pendingBooster = null;
@@ -246,12 +251,15 @@ namespace WordsBlocks.Game
         private void BuildGameScreen()
         {
             _recordCelebrated = _session.Solved > _bestAtGameStart; // при продолжении — салют уже был
-            _board = BoardView.Create(_root);
+            _game = UiFactory.Rect("Game", _root);
+            _game.anchorMin = _game.anchorMax = new Vector2(0.5f, 0.5f);
+            _game.pivot = new Vector2(0.5f, 0.5f);
+            _board = BoardView.Create(_game);
             _board.CellClicked += OnCellClicked;
-            _hud = HudView.Create(_root, ShowMenu, Restart);
+            _hud = HudView.Create(_game, ShowMenu, Restart);
             _hud.Bind(_lang, _session.Target);
             _hud.SetWords(_session.Solved, _bestWords, _session.Solved > _bestAtGameStart);
-            _boosters = BoosterBar.Create(_root, OnBoosterClicked);
+            _boosters = BoosterBar.Create(_game, OnBoosterClicked);
             _popup = WordPopup.Create(_root);
             OnWalletChanged();
 
@@ -338,15 +346,17 @@ namespace WordsBlocks.Game
         /// <summary>Раскладка игрового экрана: вертикальная колонка по центру в любой ориентации.</summary>
         private void Relayout()
         {
+            // Игровой экран — колонка в «мобильных» координатах, вписанная в окно целиком (см. DesignWidth).
             var r = _root.rect;
-            var full = new Rect(-r.width * 0.5f + Margin, -r.height * 0.5f + Margin, r.width - Margin * 2f,
-                r.height - Margin * 2f);
+            var designH = Mathf.Clamp(DesignWidth * r.height / Mathf.Max(1f, r.width), MinDesignHeight, MaxDesignHeight);
+            var scale = Mathf.Min(r.width / DesignWidth, r.height / designH);
+            _game.sizeDelta = new Vector2(DesignWidth, designH);
+            _game.anchoredPosition = Vector2.zero;
+            _game.localScale = new Vector3(scale, scale, 1f);
+            var full = new Rect(-DesignWidth * 0.5f + Margin, -designH * 0.5f + Margin, DesignWidth - Margin * 2f,
+                designH - Margin * 2f);
 
-            // Одна вертикальная колонка в любой ориентации: сверху панель, под ней поле, пушка, внизу бустеры.
-            // Ширина колонки привязана к высоте экрана — на широком мониторе всё стоит по центру.
-            var columnW = Mathf.Min(full.width, PortraitMaxWidth, full.height * ColumnWidthToHeight);
-            full = new Rect(full.center.x - columnW * 0.5f, full.yMin, columnW, full.height);
-
+            // Сверху панель, под ней поле с пушкой, внизу бустеры.
             var hudH = Mathf.Min(PortraitHudHeight, full.height * 0.25f);
             var barH = Mathf.Min(BoosterBarHeight, full.height * 0.1f);
             _hudArea = new Rect(full.xMin, full.yMax - hudH, full.width, hudH);
@@ -645,7 +655,7 @@ namespace WordsBlocks.Game
                 _board.SetColumnHighlight(_tutorialColumn);
 
                 var hint = stage.HintArg != null ? _lang.Tr(stage.HintKey, stage.HintArg) : _lang.Tr(stage.HintKey);
-                _tutorial.ShowHint(hint, () => _hudArea);
+                _tutorial.ShowHint(hint, HudAreaInRoot);
 
                 // Ждём ходов игрока, пока этап не выполнен.
                 while (true)
@@ -686,6 +696,15 @@ namespace WordsBlocks.Game
             MarkTutorialDone();
             _tutorialActive = false;
             ShowMenu();
+        }
+
+        /// <summary>Область HUD в координатах _root (игровой экран масштабирован, а оверлей обучения — нет).</summary>
+        private Rect HudAreaInRoot()
+        {
+            if (_game == null) return _hudArea;
+            Vector2 a = _root.InverseTransformPoint(_game.TransformPoint(new Vector3(_hudArea.xMin, _hudArea.yMin)));
+            Vector2 b = _root.InverseTransformPoint(_game.TransformPoint(new Vector3(_hudArea.xMax, _hudArea.yMax)));
+            return Rect.MinMaxRect(a.x, a.y, b.x, b.y);
         }
 
         private static void MarkTutorialDone() => GamePlatform.Current.SetInt(TutorialDoneKey, 1);
