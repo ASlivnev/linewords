@@ -20,6 +20,7 @@ namespace WordsBlocks.Core
         private readonly Random _random;
         private readonly List<char> _bag = new List<char>();
         private string _target = "";
+        private bool _firstForTarget;
 
         public BlockGenerator(DifficultySettings settings, IReadOnlyDictionary<char, float> letterWeights, Random random)
         {
@@ -33,6 +34,7 @@ namespace WordsBlocks.Core
         {
             _target = target ?? "";
             _bag.Clear();
+            _firstForTarget = _target.Length > 0;
         }
 
         public (char letter, int color) Next(GridModel grid, MatchRules rules)
@@ -55,7 +57,21 @@ namespace WordsBlocks.Core
                 if (progress >= 2)
                 {
                     _bag.Remove(needed);
+                    _firstForTarget = false;
                     return needed;
+                }
+            }
+
+            // Первый кубик под новую цель — всегда одна из её букв (из мешка, чтобы не нарушать баланс).
+            if (_firstForTarget)
+            {
+                _firstForTarget = false;
+                var fromTarget = _bag.FindAll(ch => _target.IndexOf(ch) >= 0);
+                if (fromTarget.Count > 0)
+                {
+                    var pick = fromTarget[_random.Next(fromTarget.Count)];
+                    _bag.Remove(pick);
+                    return pick;
                 }
             }
 

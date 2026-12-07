@@ -396,6 +396,19 @@ namespace WordsBlocks.Tests
         }
 
         [Test]
+        public void FirstBlock_OfGame_AndAfterNewTarget_IsFromTargetWord()
+        {
+            var weights = new Dictionary<char, float> { { 'Ы', 5f }, { 'Ь', 5f }, { 'Ъ', 5f } };
+            for (var seed = 0; seed < 50; seed++)
+            {
+                var s = new GameSession(DifficultyPresets.Hard, new SetLookup(), weights, 6, "ЛУНА", new System.Random(seed));
+                StringAssert.Contains(s.Next.Letter.ToString(), "ЛУНА", $"seed {seed}: первый кубик игры");
+                s.SetTarget("КОТ");
+                StringAssert.Contains(s.Next.Letter.ToString(), "КОТ", $"seed {seed}: первый кубик после новой цели");
+            }
+        }
+
+        [Test]
         public void Generator_TargetAssist_ContinuesStartedWord()
         {
             var gen = new BlockGenerator(GenSettings(targetAssist: 1f), Filler, new System.Random(2));

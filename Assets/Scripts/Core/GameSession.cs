@@ -121,6 +121,8 @@ namespace WordsBlocks.Core
         {
             Target = target;
             _generator.SetTarget(target);
+            // Следующий кубик ещё не показан игроку — выдаём его уже под новую цель (первая буква — из слова).
+            if (_scripted.Count == 0 && !IsOver) Next = CreateBlock();
         }
 
         /// <summary>Есть ли что убирать бустером в выбранной клетке/строке/столбце.</summary>
