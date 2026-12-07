@@ -231,7 +231,6 @@ namespace WordsBlocks.UI
         {
             _stats.text = stats ?? "";
             _word.Set(word);
-            _word.PopIn();
             _tag.text = isTarget ? lang.Tr("target_word") : "";
             _definition.text = lang.Words.TryGetDefinition(word, out var d) && !string.IsNullOrEmpty(d)
                 ? d
@@ -240,6 +239,7 @@ namespace WordsBlocks.UI
             _closed = false;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
+            _word.PopIn(); // только после активации окна — иначе корутины не запустятся
             yield return Tween.Scale(_panel, 0.7f, 1f, 0.22f, Tween.EaseOutBack);
             while (!_closed) yield return null;
             AudioManager.Instance?.Play(Sfx.Click);

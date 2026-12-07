@@ -51,6 +51,8 @@ namespace WordsBlocks.View
         /// <summary>Плитки по очереди «выпрыгивают» — для появления нового слова.</summary>
         public void PopIn()
         {
+            // На неактивном объекте корутины не запускаются — тогда просто показываем плитки без анимации.
+            if (!isActiveAndEnabled) return;
             for (var i = 0; i < _tiles.Count; i++) StartCoroutine(PopTile(_tiles[i], i * 0.06f));
         }
 
