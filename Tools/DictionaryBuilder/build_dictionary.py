@@ -46,7 +46,7 @@ PROFILES = {
         "blocklist": "ru_blocklist.txt",
         # Не засчитываются на поле: местоимения, падежные формы, имена, сленг, аббревиатуры.
         "common_stoplist": {
-            "ОНА", "ОНИ", "ЛЕТ", "МЭМ", "САН", "БЕТ", "ЕВА", "КЭТ", "СИД", "КЕН", "КАЙ", "БРИ", "ХОН", "СОЛ",
+            "ОНА", "ОНИ", "ЛЕТ", "МЭМ", "БЕТ", "ЕВА", "КЭТ", "СИД", "КЕН", "КАЙ", "БРИ", "ХОН", "СОЛ",
             "ГОР", "КИН", "ГАЙ", "БИЧ", "ИКС", "ФИГ", "ЮГА", "ТОР", "РАШ", "ЧЕТ", "МАН", "ИВИ", "САЙ", "ТАН",
             "СУК", "МАЕ", "АРТ", "ПОП", "МАТ", "СПА",
             "ПОГО", "ХАРД", "МЕХА", "ВЕСТ", "МАСС", "ИНДИ", "ШАРА", "АКИМ", "АУТО", "СВИН", "АМИР", "КОРО",
@@ -179,6 +179,40 @@ def pick_definition(entry, profile):
     return None
 
 
+def pick_definition_relaxed(entry, profile):
+    """Запасное толкование: любое значение, кроме ссылок на формы и грубых (для слов из внешнего списка)."""
+    for sense in entry.get("senses", []):
+        if "form_of" in sense or "alt_of" in sense:
+            continue
+        tags = set(sense.get("tags", []))
+        if tags & {"vulgar", "offensive", "slur", "ethnic", "derogatory"}:
+            continue
+        for raw in sense.get("glosses") or []:
+            gloss = clean_gloss(STRESS.sub("", raw))
+            if len(gloss) < 3 or profile["form_of"].search(gloss):
+                continue
+            if gloss.endswith(":"):
+                gloss = gloss[:-1].rstrip() + "."
+            return gloss[0].upper() + gloss[1:]
+    return None
+
+
+def load_board_list(path, normalize, min_len, max_len, alphabet):
+    """Внешний список существительных (например, Harrix/Russian-Nouns): слова, которые засчитываются на поле."""
+    result = set()
+    if not path:
+        return result
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            w = line.strip()
+            if not w or not w.isalpha():
+                continue
+            w = normalize(w)
+            if min_len <= len(w) <= max_len and all(ch in alphabet for ch in w):
+                result.add(w)
+    return result
+
+
 def load_freq(path, normalize, top):
     ranks = {}
     if not path:
@@ -205,6 +239,8 @@ def main():
     ap.add_argument("--target-top", type=int, default=15000, help="цели — только из N самых частотных слов")
     ap.add_argument("--common-top", type=int, default=100000,
                     help="на поле засчитываются только слова из N самых частотных (и цель)")
+    ap.add_argument("--board-list", help="внешний список существительных, которые засчитываются на поле "
+                                         "(для ru: Harrix/Russian-Nouns, dist/russian_nouns.txt, MIT)")
     ap.add_argument("--prefiltered", action="store_true",
                     help="вход уже отфильтрован по языку (быстрая проверка lang_code по подстроке отключается)")
     ap.add_argument("--require-freq-top", type=int, default=0,
@@ -220,6 +256,8 @@ def main():
         with open(path, encoding="utf-8") as f:
             blocklist = {normalize(l.strip()) for l in f if l.strip() and not l.startswith("#")}
 
+    board_list = load_board_list(args.board_list, normalize, args.min_len, args.max_len, profile["alphabet"]) - blocklist
+    relaxed = {}  # запасные толкования для слов из внешнего списка
     words = {}
     raw_of = {}  # нормализованное слово → исходное написание (с «ё»)
     first_pos = {}  # часть речи первой статьи слова — «основная» (DOG — noun, THAT — det)
@@ -271,6 +309,10 @@ def main():
             d = pick_definition(e, profile)
             if not d:
                 stats["no_definition"] += 1
+                if w in board_list and w not in relaxed:
+                    rd = pick_definition_relaxed(e, profile)
+                    if rd:
+                        relaxed[w] = shorten(rd, args.def_limit)
                 continue
             if w not in words:
                 words[w] = shorten(d, args.def_limit)
@@ -297,6 +339,18 @@ def main():
     # Слова из ручного списка трёхбуквенных — даже если их нет в частотном списке (ЁЖ и т.п.).
     if allow3:
         common += [w for w in sorted(allow3) if w in words and w not in common]
+    # Внешний список существительных: все его слова засчитываются на поле. Толкование — строгое из словаря,
+    # иначе запасное (например, с пометой «устар.»), иначе без толкования.
+    if board_list:
+        common_set = set(common)
+        common += sorted(board_list - common_set)
+        for w, d in relaxed.items():
+            if w not in words:
+                words[w] = d
+        ordered = sorted(words, key=lambda w: (rank(w), w))
+        no_def = sum(1 for w in board_list if w not in words)
+        print(f"board list: {len(board_list)} words, relaxed definitions: {len(relaxed)}, without definition: {no_def}",
+              file=sys.stderr)
 
     out = {
         "source": "Wiktionary (CC BY-SA 4.0) via wiktextract / kaikki.org",

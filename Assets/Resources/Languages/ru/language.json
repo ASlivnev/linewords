@@ -28,7 +28,7 @@
     { "k": "lose_title", "v": "Поле заполнено" },
     { "k": "lose_text", "v": "Собрано слов: {0}\nРекорд: {1}\nОчки за игру: {2}" },
     { "k": "target_word", "v": "Цель собрана!" },
-    { "k": "no_definition", "v": "Описание не найдено." },
+    { "k": "no_definition", "v": "Слово из толкового словаря русского языка." },
     { "k": "booster_hammer", "v": "Молоток" },
     { "k": "booster_hammer_desc", "v": "Убирает любую плитку с буквой" },
     { "k": "booster_row", "v": "Стрела" },
@@ -64,6 +64,6 @@
     { "k": "hud_words", "v": "Слов: {0} · Рекорд: {1}" },
     { "k": "combo", "v": "Комбо ×{0}!" },
     { "k": "continue_game", "v": "Продолжить" },
-    { "k": "credits", "v": "Словарь: Викисловарь (CC BY-SA), wiktextract / kaikki.org" }
+    { "k": "credits", "v": "Словарь: Викисловарь (CC BY-SA), wiktextract / kaikki.org; Harrix/Russian-Nouns (MIT)" }
   ]
 }

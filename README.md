@@ -9,6 +9,7 @@
 - Сложности: 4×6, 5×6, 6×6 (`Assets/Scripts/Core/DifficultySettings.cs`)
 - Языки: `Assets/Resources/Languages/` (сейчас русский; инструкция по добавлению — в README там же)
 - Словарь: Викисловарь (CC BY-SA 4.0) через wiktextract / kaikki.org, сборка — `Tools/DictionaryBuilder/`
+- Слова на поле (ru): список существительных Harrix/Russian-Nouns (MIT, © Sergienko Anton), `Tools/DictionaryBuilder/sources/`
 - Портретная и альбомная ориентация, safe area; музыка и звуки синтезируются кодом
 - Стиль «три в ряд»: глянцевые плитки, графика генерируется кодом (`View/CandyArt.cs`)
 - Шрифт: Nunito Black (SIL OFL 1.1), `Assets/Resources/Fonts`
