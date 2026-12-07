@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Word Builder</title>
+    <link rel="preload" href="fonts/nunito-black.woff" as="font" type="font/woff" crossorigin />
+    <style>
+      @font-face {
+        font-family: "Nunito";
+        src: url("fonts/nunito-black.woff") format("woff");
+        font-weight: 400;
+        font-style: normal;
+        font-display: block;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: linear-gradient(180deg, #7b2ff7 0%, #1e6bff 100%);
+        /* Без выделения, лупы и прокрутки при касаниях (требование CrazyGames). */
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: none;
+        overscroll-behavior: none;
+      }
+      #game {
+        position: fixed;
+        left: 0;
+        top: 0;
+        display: block;
+        outline: none;
+      }
+      /* Экран загрузки: те же цвета и плитки, что в игре. */
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 36px;
+        background: linear-gradient(180deg, #7b2ff7 0%, #1e6bff 100%);
+        transition: opacity 0.35s ease;
+        z-index: 10;
+        font-family: Arial, sans-serif;
+        color: #e3d8ff;
+      }
+      #loader.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .tiles {
+        display: flex;
+        gap: 14px;
+      }
+      .tile {
+        width: 54px;
+        height: 54px;
+        border-radius: 14px;
+        box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.22), 0 6px 0 rgba(20, 5, 60, 0.35);
+        animation: bounce 1s ease-in-out infinite;
+      }
+      .tile:nth-child(1) { background: #ff3b5c; animation-delay: 0s; }
+      .tile:nth-child(2) { background: #2d8cff; animation-delay: 0.12s; }
+      .tile:nth-child(3) { background: #2fd16e; animation-delay: 0.24s; }
+      .tile:nth-child(4) { background: #ffc531; animation-delay: 0.36s; }
+      @keyframes bounce {
+        0%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-18px); }
+      }
+      .bar {
+        width: min(70vw, 420px);
+        height: 22px;
+        border-radius: 11px;
+        background: rgba(20, 8, 64, 0.55);
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        overflow: hidden;
+      }
+      .fill {
+        width: 10%;
+        height: 100%;
+        border-radius: 9px;
+        background: linear-gradient(180deg, #ffe27a 0%, #ffc531 100%);
+        transition: width 0.3s ease;
+      }
+    </style>
+    <script>
+      // Сразу, параллельно со скриптами игры: SDK площадки и данные языка (угадываем по браузеру;
+      // если SDK скажет другой язык — игра догрузит нужный).
+      (function () {
+        window.__WB_SDK = new Promise(function (resolve) {
+          var s = document.createElement("script");
+          s.src = "https://sdk.crazygames.com/crazygames-sdk-v3.js";
+          s.async = true;
+          s.onload = function () { resolve(true); };
+          s.onerror = function () { resolve(false); };
+          document.head.appendChild(s);
+        });
+        var l = (navigator.language || "").toLowerCase().split(/[-_]/)[0];
+        var code = ["ru", "uk", "be", "kk"].indexOf(l) >= 0 ? "ru" : "en";
+        window.__WB_PRE = {
+          code: code,
+          data: fetch("data/" + code + ".json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }),
+        };
+        window.__WB_PRE.data.catch(function () {});
+      })();
+    </script>
+    <!--SCRIPTS-->
+    <script defer src="js/core.js"></script>
+    <script defer src="js/art.js"></script>
+    <script defer src="js/audio.js"></script>
+    <script defer src="js/platform.js"></script>
+    <script defer src="js/engine.js"></script>
+    <script defer src="js/game.js"></script>
+    <!--/SCRIPTS-->
+  </head>
+  <body>
+    <canvas id="game" tabindex="-1"></canvas>
+    <div id="loader">
+      <div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+      <div class="bar"><div class="fill" id="loader-fill"></div></div>
+      <div id="loader-error"></div>
+    </div>
+    <script>
+      window.addEventListener("DOMContentLoaded", function () { window.WB.boot(); });
+    </script>
+  </body>
+</html>
