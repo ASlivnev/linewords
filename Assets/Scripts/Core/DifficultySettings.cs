@@ -33,17 +33,14 @@ namespace WordsBlocks.Core
         public int TargetMinLength;
         public int TargetMaxLength;
 
-        /// <summary>Во сколько раз чаще выпадают буквы целевого слова.</summary>
-        public float TargetLetterBoost;
+        /// <summary>Сколько «лишних» частотных букв кладётся в мешок вместе с буквами цели (больше — сложнее).</summary>
+        public int FillerPerBag;
 
-        /// <summary>Вероятность, что следующая буква будет взята прямо из целевого слова.</summary>
-        public float TargetLetterChance;
+        /// <summary>Вероятность, что придёт буква, продолжающая уже начатую на поле цель.</summary>
+        public float TargetAssistChance;
 
-        /// <summary>
-        /// Вероятность, что следующий кубик подобран «полезным»: допишет слово, станет третьим цветом
-        /// или третьей одинаковой буквой в каком-то столбце (см. BlockAdvisor).
-        /// </summary>
-        public float MatchAssistChance;
+        /// <summary>Вероятность, что «лишняя» буква получит цвет, которым её можно сразу убрать тройкой.</summary>
+        public float ColorAssistChance;
 
         public DifficultySettings Clone() => (DifficultySettings)MemberwiseClone();
     }
@@ -61,9 +58,9 @@ namespace WordsBlocks.Core
             ColorCount = 4,
             TargetMinLength = 4,
             TargetMaxLength = 4,
-            TargetLetterBoost = 3f,
-            TargetLetterChance = 0.45f,
-            MatchAssistChance = 0.5f,
+            FillerPerBag = 2,
+            TargetAssistChance = 0.6f,
+            ColorAssistChance = 0.5f,
         };
 
         public static readonly DifficultySettings Medium = new DifficultySettings
@@ -77,9 +74,9 @@ namespace WordsBlocks.Core
             ColorCount = 4,
             TargetMinLength = 5,
             TargetMaxLength = 5,
-            TargetLetterBoost = 2.5f,
-            TargetLetterChance = 0.35f,
-            MatchAssistChance = 0.4f,
+            FillerPerBag = 3,
+            TargetAssistChance = 0.45f,
+            ColorAssistChance = 0.4f,
         };
 
         public static readonly DifficultySettings Hard = new DifficultySettings
@@ -93,9 +90,9 @@ namespace WordsBlocks.Core
             ColorCount = 4,
             TargetMinLength = 6,
             TargetMaxLength = 6,
-            TargetLetterBoost = 2f,
-            TargetLetterChance = 0.25f,
-            MatchAssistChance = 0.3f,
+            FillerPerBag = 4,
+            TargetAssistChance = 0.3f,
+            ColorAssistChance = 0.35f,
         };
 
         public static IReadOnlyList<DifficultySettings> All { get; } = new[] { Easy, Medium, Hard };

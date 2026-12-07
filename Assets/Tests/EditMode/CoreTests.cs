@@ -361,12 +361,11 @@ namespace WordsBlocks.Tests
         [Test]
         public void Session_ScriptedBlocks_ComeFirst()
         {
-            // Без букв цели и без помощника — после заданных кубиков генератор выдаёт только 'Ж'.
+            // Цель и алфавит из одной буквы — после заданных кубиков генератор может выдать только 'Ж'.
             var settings = DifficultyPresets.Easy.Clone();
-            settings.TargetLetterChance = 0f;
-            settings.MatchAssistChance = 0f;
+            settings.TargetAssistChance = 0f;
             var s = new GameSession(settings, new SetLookup(), new Dictionary<char, float> { { 'Ж', 1f } }, 6,
-                "ЖУКИ", new System.Random(1), new[] { ('А', 0), ('Б', 1) });
+                "ЖЖЖЖ", new System.Random(1), new[] { ('А', 0), ('Б', 1) });
             Assert.AreEqual('А', s.Next.Letter);
             s.Shoot(0);
             Assert.AreEqual('Б', s.Next.Letter);
@@ -375,42 +374,80 @@ namespace WordsBlocks.Tests
             Assert.AreEqual('Ж', s.Next.Letter); // дальше — обычный генератор
         }
 
-        [Test]
-        public void Advisor_SuggestsThirdColor()
+        private static readonly Dictionary<char, float> Filler = new Dictionary<char, float> { { 'Ы', 1f } };
+
+        private static DifficultySettings GenSettings(float targetAssist = 0f, float colorAssist = 0f, int filler = 2)
         {
-            var g = new GridModel(4, 6);
-            g[0, 0] = B('Ф', 2);
-            g[1, 0] = B('Щ', 2);
-            var hints = BlockAdvisor.Suggest(g, new SetLookup(), Rules, null, new[] { 'А' }, 4);
-            Assert.IsTrue(hints.Any(h => h.Color == 2 && h.Letter == null), "третий кубик цвета 2 в столбец 2");
+            var d = DifficultyPresets.Easy.Clone();
+            d.TargetAssistChance = targetAssist;
+            d.ColorAssistChance = colorAssist;
+            d.FillerPerBag = filler;
+            return d;
         }
 
         [Test]
-        public void Advisor_SuggestsLetterThatCompletesWord_TargetFirst()
+        public void Generator_BagContainsEveryTargetLetter()
         {
+            var gen = new BlockGenerator(GenSettings(filler: 2), Filler, new System.Random(4));
+            gen.SetTarget("КОТЛ");
             var g = new GridModel(4, 6);
-            FillRow(g, 0, "КО");
-            var hints = BlockAdvisor.Suggest(g, new SetLookup("КОТ", "КОД"), Rules, "КОД", new[] { 'Т', 'Д', 'Ы' }, 4);
-            var t = hints.Single(h => h.Letter == 'Т');
-            var d = hints.Single(h => h.Letter == 'Д');
-            Assert.Greater(d.Weight, t.Weight, "цель важнее обычного слова");
-            Assert.IsFalse(hints.Any(h => h.Letter == 'Ы'));
+            var drawn = Enumerable.Range(0, 6).Select(_ => gen.Next(g, Rules).letter).ToList();
+            CollectionAssert.AreEquivalent(new[] { 'К', 'О', 'Т', 'Л', 'Ы', 'Ы' }, drawn);
         }
 
         [Test]
-        public void Advisor_SuggestsThirdSameLetter_Vertically()
+        public void Generator_TargetAssist_ContinuesStartedWord()
         {
+            var gen = new BlockGenerator(GenSettings(targetAssist: 1f), Filler, new System.Random(2));
+            gen.SetTarget("ЛУНА");
             var g = new GridModel(4, 6);
-            g[3, 0] = B('О', 0);
-            g[3, 1] = B('О', 1);
-            var hints = BlockAdvisor.Suggest(g, new SetLookup(), Rules, null, new[] { 'А' }, 4);
-            Assert.IsTrue(hints.Any(h => h.Letter == 'О' && h.Color == null));
+            g[0, 0] = B('Л', 0);
+            g[0, 1] = B('У', 1);
+            Assert.AreEqual('Н', gen.Next(g, Rules).letter, "столбец 0: ЛУ_ → Н");
         }
 
         [Test]
-        public void Advisor_NoHintsOnEmptyBoard()
+        public void Generator_TargetLetter_NeverGetsColorThatWouldClearTheWord()
         {
-            Assert.IsEmpty(BlockAdvisor.Suggest(new GridModel(4, 6), new SetLookup("КОТ"), Rules, "КОТ", new[] { 'К' }, 4));
+            for (var seed = 0; seed < 30; seed++)
+            {
+                var gen = new BlockGenerator(GenSettings(targetAssist: 1f), Filler, new System.Random(seed));
+                gen.SetTarget("ЛУНА");
+                var g = new GridModel(4, 6);
+                g[0, 0] = B('Л', 2);
+                g[0, 1] = B('У', 2); // ещё одна «2» под ними собрала бы тройку и стёрла бы ЛУ
+                var (letter, color) = gen.Next(g, Rules);
+                Assert.AreEqual('Н', letter);
+                Assert.AreNotEqual(2, color, $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void Generator_FillerLetter_GetsColorThatClearsIt()
+        {
+            var gen = new BlockGenerator(GenSettings(colorAssist: 1f, filler: 5), Filler, new System.Random(1));
+            gen.SetTarget("Ж");
+            var g = new GridModel(4, 6);
+            g[0, 0] = B('А', 3);
+            g[1, 0] = B('Б', 3);
+            for (var i = 0; i < 6; i++)
+            {
+                var (letter, color) = gen.Next(g, Rules);
+                if (letter == 'Ы') Assert.AreEqual(3, color, "лишняя буква — цвет для тройки в столбце 2");
+            }
+        }
+
+        [Test]
+        public void Generator_TargetProgress_CountsHorizontalAndBottomUp()
+        {
+            var g = new GridModel(4, 6);
+            FillRow(g, 0, "Л.НА");
+            Assert.AreEqual(4, BlockGenerator.TargetProgressAt(g, 1, 0, 'У', "ЛУНА"));
+            var v = new GridModel(4, 6);
+            v[0, 0] = B('А', 0);
+            v[0, 1] = B('Н', 1);
+            v[0, 2] = B('У', 2);
+            Assert.AreEqual(4, BlockGenerator.TargetProgressAt(v, 0, 3, 'Л', "ЛУНА"), "снизу вверх");
         }
 
         [Test]
@@ -468,11 +505,11 @@ namespace WordsBlocks.Tests
             var t = pack.Tutorial;
             Assert.IsNotNull(t);
             Assert.IsTrue(pack.Words.Contains(t.target), "tutorial target must have a definition");
-            Assert.IsTrue(pack.Words.Contains(t.rowWord), "row word must be in the dictionary");
+            Assert.IsTrue(pack.Words.Board.Contains(t.rowWord), "row word must count on the board (common word)");
             var easy = DifficultyPresets.Easy;
 
             // 1. Цель по вертикали в столбце 0.
-            var s = new GameSession(easy, pack.Words, pack.LetterWeights, pack.Words.MaxLength, t.target,
+            var s = new GameSession(easy, pack.Words.Board, pack.LetterWeights, pack.Words.MaxLength, t.target,
                 new System.Random(1), t.target.Select((ch, i) => (ch, i % easy.ColorCount)).ToList());
             for (var i = 0; i < t.target.Length; i++)
             {
@@ -485,7 +522,7 @@ namespace WordsBlocks.Tests
             // 2–4. Одно поле с двумя кубиками в строке 0 и третьим выстрелом в столбец 2.
             void Stage(char a, int ca, char b, int cb, char shot, int cs, MatchKind expected, string word)
             {
-                var st = new GameSession(easy, pack.Words, pack.LetterWeights, pack.Words.MaxLength, t.target,
+                var st = new GameSession(easy, pack.Words.Board, pack.LetterWeights, pack.Words.MaxLength, t.target,
                     new System.Random(1), new[] { (shot, cs) });
                 st.AddPreset(0, 0, a, ca);
                 st.AddPreset(1, 0, b, cb);
@@ -510,7 +547,7 @@ namespace WordsBlocks.Tests
             wallet.StartRound();
             wallet.TryUse(BoosterType.Row);
 
-            var s = new GameSession(DifficultyPresets.Medium, pack.Words, pack.LetterWeights, pack.Words.MaxLength,
+            var s = new GameSession(DifficultyPresets.Medium, pack.Words.Board, pack.LetterWeights, pack.Words.MaxLength,
                 "КОРОВА", new System.Random(7));
             var rnd = new System.Random(3);
             for (var i = 0; i < 12 && !s.IsOver; i++)

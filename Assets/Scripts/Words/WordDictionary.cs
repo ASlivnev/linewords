@@ -8,11 +8,25 @@ namespace WordsBlocks.Words
     {
         private readonly Dictionary<string, string> _definitions;
         private readonly List<string> _targets;
+        private readonly HashSet<string> _common = new HashSet<string>(StringComparer.Ordinal);
 
         public int Count => _definitions.Count;
         public int MinLength { get; } = int.MaxValue;
         public int MaxLength { get; }
         public IReadOnlyList<string> Targets => _targets;
+
+        /// <summary>
+        /// Слова, которые засчитываются на поле: только распространённые (ДОМ, КОТ, ВОДА…). Редкие слова
+        /// остаются в словаре ради толкований, но не срабатывают случайно. Цель засчитывается всегда (MatchFinder).
+        /// </summary>
+        public IWordLookup Board { get; }
+
+        private sealed class CommonLookup : IWordLookup
+        {
+            private readonly HashSet<string> _set;
+            public CommonLookup(HashSet<string> set) => _set = set;
+            public bool Contains(string word) => _set.Contains(word);
+        }
 
         public WordDictionary(WordsJson data)
         {
@@ -28,6 +42,12 @@ namespace WordsBlocks.Words
                     MinLength = Math.Min(MinLength, w.Length);
                 }
             }
+
+            if (data.common != null)
+                foreach (var w in data.common)
+                    if (!string.IsNullOrEmpty(w)) _common.Add(Normalize(w));
+            // Старый формат без списка — засчитываем весь словарь.
+            Board = _common.Count > 0 ? new CommonLookup(_common) : (IWordLookup)this;
 
             _targets = new List<string>();
             if (data.targets != null)

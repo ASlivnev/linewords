@@ -69,5 +69,8 @@ namespace WordsBlocks.Words
         public string source;
         public WordEntryJson[] words;
         public string[] targets;
+
+        /// <summary>Распространённые слова — только они (и цель) засчитываются на поле.</summary>
+        public string[] common;
     }
 }

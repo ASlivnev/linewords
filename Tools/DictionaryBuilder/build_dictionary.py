@@ -44,6 +44,13 @@ PROFILES = {
         "target_stoplist": {"МИСТЕР", "МИСС", "МИССИС", "СЭР", "ЧЕРТ", "МОЧА", "ШАНЕЛЬ", "КОСЯК", "ПОДЛЕЦ", "СПЕЦ",
                             "СЕБЯ", "ДЖЕК", "ДРУГОЕ", "ДЕТКА", "УБИЙЦА", "МАДАМ", "ЛЕДИ", "ПРИВЕТ"},
         "blocklist": "ru_blocklist.txt",
+        # Не засчитываются на поле: местоимения, падежные формы, имена, сленг, аббревиатуры.
+        "common_stoplist": {
+            "ОНА", "ОНИ", "ЛЕТ", "МЭМ", "БОБ", "САН", "БЕТ", "ЕВА", "КЭТ", "СИД", "ЭЛЬ", "КЕН", "СЕТ", "КАЙ",
+            "БРИ", "ХОН", "КОН", "СОЛ", "ГОР", "ЧИН", "ГАЙ", "КИН", "ГАД", "РАБ", "БИЧ", "ГОН", "РОМ", "ИКС",
+            "ФИГ", "ЮГА", "ТОР", "РАШ", "ЧЕТ", "КУШ", "МАН", "ИВИ", "САЙ", "ТАН", "ЛЕН", "СУК", "МАЕ", "ЗАД",
+            "ПОТ", "АРТ", "ПОП", "МАТ", "ПАБ", "СПА",
+        },
         # ЕСТЬ, ЗНАТЬ, ПЕРЕД… — в русском такие омонимы плохие цели.
         "targets_exclude_other_pos": True,
     },
@@ -73,6 +80,15 @@ PROFILES = {
         # -ING в целях — почти всегда герундий (MAKING, DATING); оставляем только настоящие существительные.
         "target_suffix_block": ("ING", {"THING", "KING", "RING", "WING", "STRING", "STING", "SPRING", "SWING"}),
         "blocklist": "en_blocklist.txt",
+        # Не засчитываются на поле: имена, междометия, глагольные формы, сокращения.
+        "common_stoplist": {
+            "DON", "SAW", "USE", "BYE", "RED", "JOE", "TOM", "BEN", "LEE", "DAN", "SAN", "PAL", "LEO", "HEH",
+            "TED", "EVE", "FED", "SEC", "JAY", "YUP", "PEE", "RON", "PAT", "JIN", "BUM", "ZOE", "PRO", "MIA",
+            "MEL", "REX", "DEL", "TON", "HON", "PAM", "CAM", "CHI", "MIN", "KAY", "ANA", "BRA", "CAL", "MEG",
+            "VIA", "RAJ", "GAL", "HAL", "SAL", "RIO", "DOO", "CHA", "MON", "KAT", "DEB", "JUN", "NAN", "DOM",
+            "MAM", "NAT", "COM", "GOA", "APP", "ALF", "GUV", "TAI", "DEV", "MAL", "POO", "SOL", "DEX", "TAD",
+            "CHE", "REG",
+        },
         # В английском многие частые существительные — ещё и глаголы (WORD, PLAY, LOVE): не исключаем.
         "targets_exclude_other_pos": False,
         # Коротких редких слов (NEU, QAT…) слишком много: поле очищалось бы само. Оставляем частотные.
@@ -164,6 +180,8 @@ def main():
     ap.add_argument("--max-len", type=int, default=6)
     ap.add_argument("--def-limit", type=int, default=180)
     ap.add_argument("--target-top", type=int, default=15000, help="цели — только из N самых частотных слов")
+    ap.add_argument("--common-top", type=int, default=20000,
+                    help="на поле засчитываются только слова из N самых частотных (и цель)")
     ap.add_argument("--prefiltered", action="store_true",
                     help="вход уже отфильтрован по языку (быстрая проверка lang_code по подстроке отключается)")
     ap.add_argument("--require-freq-top", type=int, default=0,
@@ -232,24 +250,32 @@ def main():
 
     rank = lambda w: freq_all.get(w, 10**9)
     ordered = sorted(words, key=lambda w: (rank(w), w))
-    targets = [w for w in ordered
-               if rank(w) < args.target_top and len(w) >= 4
-               and not (profile.get("targets_exclude_other_pos") and w in other_pos)
-               and first_pos.get(w, "noun") == "noun" and w not in plural_forms
-               and w not in profile["target_stoplist"]
-               and not suffix_blocked(w, profile)]
+    def everyday_noun(w):
+        """Обычное существительное: основная часть речи — noun, не форма мн. ч., не имя/служебное слово."""
+        return (not (profile.get("targets_exclude_other_pos") and w in other_pos)
+                and first_pos.get(w, "noun") == "noun" and w not in plural_forms
+                and w not in profile["target_stoplist"]
+                and not suffix_blocked(w, profile))
+
+    targets = [w for w in ordered if rank(w) < args.target_top and len(w) >= 4 and everyday_noun(w)]
+    # «Распространённые» слова — только они засчитываются на поле (кроме цели). Редкие слова остаются в
+    # словаре ради толкований, но не срабатывают случайно.
+    common_stop = profile.get("common_stoplist", set())
+    common = [w for w in ordered if rank(w) < args.common_top and everyday_noun(w) and w not in common_stop]
 
     out = {
         "source": "Wiktionary (CC BY-SA 4.0) via wiktextract / kaikki.org",
         "words": [{"w": w, "d": words[w]} for w in ordered],
         "targets": targets,
+        "common": common,
     }
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
 
     by_len = Counter(len(w) for w in words)
     print(f"stats: {dict(stats)}", file=sys.stderr)
-    print(f"words: {len(words)} by length {dict(sorted(by_len.items()))}; targets: {len(targets)}", file=sys.stderr)
+    print(f"words: {len(words)} by length {dict(sorted(by_len.items()))}; targets: {len(targets)}; "
+          f"common: {len(common)} by length {dict(sorted(Counter(len(w) for w in common).items()))}", file=sys.stderr)
 
 
 if __name__ == "__main__":

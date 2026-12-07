@@ -37,11 +37,10 @@ namespace WordsBlocks.Core
     public sealed class GameSession
     {
         private readonly IWordLookup _words;
-        private readonly LetterGenerator _letters;
+        private readonly BlockGenerator _generator;
         private readonly Random _random;
         private readonly MatchRules _rules;
         private readonly Queue<(char letter, int color)> _scripted = new Queue<(char, int)>();
-        private readonly List<char> _alphabet = new List<char>();
         private int _nextId;
 
         public DifficultySettings Settings { get; }
@@ -79,10 +78,8 @@ namespace WordsBlocks.Core
                 ReadBottomToTop = settings.ReadBottomToTop,
                 ReadRightToLeft = settings.ReadRightToLeft,
             };
-            foreach (var pair in letterWeights)
-                if (pair.Value > 0f) _alphabet.Add(pair.Key);
-            _letters = new LetterGenerator(letterWeights, random, settings.TargetLetterBoost, settings.TargetLetterChance);
-            _letters.SetTarget(target);
+            _generator = new BlockGenerator(settings, letterWeights, random);
+            _generator.SetTarget(target);
             Next = CreateBlock();
         }
 
@@ -123,7 +120,7 @@ namespace WordsBlocks.Core
         public void SetTarget(string target)
         {
             Target = target;
-            _letters.SetTarget(target);
+            _generator.SetTarget(target);
         }
 
         /// <summary>Есть ли что убирать бустером в выбранной клетке/строке/столбце.</summary>
@@ -219,19 +216,11 @@ namespace WordsBlocks.Core
         {
             if (_scripted.Count > 0)
             {
-                var (letter, color) = _scripted.Dequeue();
-                return new Block(_nextId++, letter, color);
+                var (scriptedLetter, scriptedColor) = _scripted.Dequeue();
+                return new Block(_nextId++, scriptedLetter, scriptedColor);
             }
-            // Иногда — «полезный» кубик, с которым в каком-то столбце сразу будет совпадение.
-            if (_random.NextDouble() < Settings.MatchAssistChance)
-            {
-                var hint = BlockAdvisor.Pick(
-                    BlockAdvisor.Suggest(Grid, _words, _rules, Target, _alphabet, Settings.ColorCount), _random);
-                if (hint is BlockAdvisor.Suggestion h)
-                    return new Block(_nextId++, h.Letter ?? _letters.Next(), h.Color ?? _random.Next(Settings.ColorCount));
-            }
-
-            return new Block(_nextId++, _letters.Next(), _random.Next(Settings.ColorCount));
+            var (letter, color) = _generator.Next(Grid, _rules);
+            return new Block(_nextId++, letter, color);
         }
     }
 }

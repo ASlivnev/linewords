@@ -27,6 +27,7 @@ namespace WordsBlocks.Game
         private BoardView _board;
         private HudView _hud;
         private WordPopup _popup;
+        private WordToast _toast;
         private BoosterBar _boosters;
         private BoosterShop _shop;
         private BoosterType? _pendingBooster;
@@ -185,6 +186,7 @@ namespace WordsBlocks.Game
             _board = null;
             _hud = null;
             _popup = null;
+            _toast = null;
             _boosters = null;
             _shop = null;
             _pendingBooster = null;
@@ -224,7 +226,7 @@ namespace WordsBlocks.Game
             {
                 target = PickTarget(difficulty, avoid: null);
             }
-            _session = new GameSession(difficulty, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength, target, _random,
+            _session = new GameSession(difficulty, _lang.Words.Board, _lang.LetterWeights, _lang.Words.MaxLength, target, _random,
                 scripted);
 
             _wallet.StartRound();
@@ -244,6 +246,7 @@ namespace WordsBlocks.Game
             _hud.Bind(_lang, _session.Target);
             _hud.SetWords(_session.Solved, _bestWords, _session.Solved > _bestAtGameStart);
             _boosters = BoosterBar.Create(_root, OnBoosterClicked);
+            _toast = WordToast.Create(_root);
             _popup = WordPopup.Create(_root);
             OnWalletChanged();
 
@@ -359,6 +362,9 @@ namespace WordsBlocks.Game
             }
 
             _board.Build(_difficulty.Columns, _difficulty.Rows, boardArea.size);
+            // Плашка обычного слова — поверх верхней части поля.
+            var toastSize = new Vector2(Mathf.Min(boardArea.width, 900f), 230f);
+            _toast.Layout(new Vector2(boardArea.center.x, boardArea.yMax - toastSize.y * 0.5f - 10f), toastSize);
             ((RectTransform)_board.transform).anchoredPosition = boardArea.center;
             _board.Restore(_session.Grid, _session.IsOver ? null : _session.Next);
             _board.SetInteractable(!_session.IsOver);
@@ -513,12 +519,17 @@ namespace WordsBlocks.Game
                 yield return _board.AnimateHighlight(step.Removed);
                 foreach (var m in step.Matches.Where(m => m.Kind == MatchKind.Word))
                 {
-                    var isTarget = m.Word == turnTarget;
-                    // У собранной цели — счёт слов за игру и рекорд (в обучении не показываем).
-                    var stats = isTarget && !_tutorialActive
+                    if (m.Word != turnTarget && !_tutorialActive)
+                    {
+                        // Обычное слово — плашка со значением, игра не останавливается.
+                        _toast.Show(_lang, m.Word);
+                        continue;
+                    }
+                    // Цель — окно со значением и «ОК», счёт слов и рекорд (в обучении без счёта).
+                    var stats = !_tutorialActive && m.Word == turnTarget
                         ? _lang.Tr("words_solved", _session.Solved, Mathf.Max(_bestWords, _session.Solved))
                         : null;
-                    yield return _popup.Show(_lang, m.Word, isTarget, stats);
+                    yield return _popup.Show(_lang, m.Word, m.Word == turnTarget, stats);
                 }
                 yield return _board.AnimateRemove(step.Removed);
                 yield return _board.AnimateMoves(step.Moves);
@@ -667,7 +678,7 @@ namespace WordsBlocks.Game
         /// <summary>Новое поле для этапа: свежая сессия с расставленными кубиками, UI остаётся тем же.</summary>
         private void SetupTutorialStage(string target, TutorialStage stage)
         {
-            _session = new GameSession(DifficultyPresets.Easy, _lang.Words, _lang.LetterWeights, _lang.Words.MaxLength,
+            _session = new GameSession(DifficultyPresets.Easy, _lang.Words.Board, _lang.LetterWeights, _lang.Words.MaxLength,
                 target, _random, stage.Next);
             foreach (var (col, letter, color) in stage.Presets) _session.AddPreset(col, 0, letter, color);
             _tutorialColumn = stage.Column;

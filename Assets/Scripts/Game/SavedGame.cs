@@ -80,7 +80,7 @@ namespace WordsBlocks.Game
         public GameSession Restore(LanguagePack lang, Random random)
         {
             var d = Difficulty;
-            var session = new GameSession(d, lang.Words, lang.LetterWeights, lang.Words.MaxLength, target, random,
+            var session = new GameSession(d, lang.Words.Board, lang.LetterWeights, lang.Words.MaxLength, target, random,
                 new[] { (next.l[0], next.k) });
             // Столбцы заполнены сверху без дыр — ставим по строкам сверху вниз.
             foreach (var b in blocks.OrderBy(b => b.r)) session.AddPreset(b.c, b.r, b.l[0], b.k);
