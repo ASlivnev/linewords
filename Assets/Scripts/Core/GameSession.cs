@@ -41,6 +41,7 @@ namespace WordsBlocks.Core
         private readonly Random _random;
         private readonly MatchRules _rules;
         private readonly Queue<(char letter, int color)> _scripted = new Queue<(char, int)>();
+        private readonly List<char> _alphabet = new List<char>();
         private int _nextId;
 
         public DifficultySettings Settings { get; }
@@ -78,6 +79,8 @@ namespace WordsBlocks.Core
                 ReadBottomToTop = settings.ReadBottomToTop,
                 ReadRightToLeft = settings.ReadRightToLeft,
             };
+            foreach (var pair in letterWeights)
+                if (pair.Value > 0f) _alphabet.Add(pair.Key);
             _letters = new LetterGenerator(letterWeights, random, settings.TargetLetterBoost, settings.TargetLetterChance);
             _letters.SetTarget(target);
             Next = CreateBlock();
@@ -110,8 +113,9 @@ namespace WordsBlocks.Core
             var row = Grid.Place(column, Next);
             result.Landed = new CellPos(column, row);
             Shots++;
-            Next = CreateBlock();
             Resolve(result);
+            // Следующий кубик — по полю ПОСЛЕ каскада, чтобы подсказка учитывала исчезнувшие плитки.
+            Next = CreateBlock();
             return result;
         }
 
@@ -218,6 +222,15 @@ namespace WordsBlocks.Core
                 var (letter, color) = _scripted.Dequeue();
                 return new Block(_nextId++, letter, color);
             }
+            // Иногда — «полезный» кубик, с которым в каком-то столбце сразу будет совпадение.
+            if (_random.NextDouble() < Settings.MatchAssistChance)
+            {
+                var hint = BlockAdvisor.Pick(
+                    BlockAdvisor.Suggest(Grid, _words, _rules, Target, _alphabet, Settings.ColorCount), _random);
+                if (hint is BlockAdvisor.Suggestion h)
+                    return new Block(_nextId++, h.Letter ?? _letters.Next(), h.Color ?? _random.Next(Settings.ColorCount));
+            }
+
             return new Block(_nextId++, _letters.Next(), _random.Next(Settings.ColorCount));
         }
     }

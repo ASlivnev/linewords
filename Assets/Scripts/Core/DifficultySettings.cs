@@ -39,6 +39,12 @@ namespace WordsBlocks.Core
         /// <summary>Вероятность, что следующая буква будет взята прямо из целевого слова.</summary>
         public float TargetLetterChance;
 
+        /// <summary>
+        /// Вероятность, что следующий кубик подобран «полезным»: допишет слово, станет третьим цветом
+        /// или третьей одинаковой буквой в каком-то столбце (см. BlockAdvisor).
+        /// </summary>
+        public float MatchAssistChance;
+
         public DifficultySettings Clone() => (DifficultySettings)MemberwiseClone();
     }
 
@@ -57,6 +63,7 @@ namespace WordsBlocks.Core
             TargetMaxLength = 4,
             TargetLetterBoost = 3f,
             TargetLetterChance = 0.45f,
+            MatchAssistChance = 0.5f,
         };
 
         public static readonly DifficultySettings Medium = new DifficultySettings
@@ -72,6 +79,7 @@ namespace WordsBlocks.Core
             TargetMaxLength = 5,
             TargetLetterBoost = 2.5f,
             TargetLetterChance = 0.35f,
+            MatchAssistChance = 0.4f,
         };
 
         public static readonly DifficultySettings Hard = new DifficultySettings
@@ -87,6 +95,7 @@ namespace WordsBlocks.Core
             TargetMaxLength = 6,
             TargetLetterBoost = 2f,
             TargetLetterChance = 0.25f,
+            MatchAssistChance = 0.3f,
         };
 
         public static IReadOnlyList<DifficultySettings> All { get; } = new[] { Easy, Medium, Hard };

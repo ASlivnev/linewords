@@ -361,7 +361,11 @@ namespace WordsBlocks.Tests
         [Test]
         public void Session_ScriptedBlocks_ComeFirst()
         {
-            var s = new GameSession(DifficultyPresets.Easy, new SetLookup(), new Dictionary<char, float> { { 'Ж', 1f } }, 6,
+            // Без букв цели и без помощника — после заданных кубиков генератор выдаёт только 'Ж'.
+            var settings = DifficultyPresets.Easy.Clone();
+            settings.TargetLetterChance = 0f;
+            settings.MatchAssistChance = 0f;
+            var s = new GameSession(settings, new SetLookup(), new Dictionary<char, float> { { 'Ж', 1f } }, 6,
                 "ЖУКИ", new System.Random(1), new[] { ('А', 0), ('Б', 1) });
             Assert.AreEqual('А', s.Next.Letter);
             s.Shoot(0);
@@ -369,6 +373,44 @@ namespace WordsBlocks.Tests
             Assert.AreEqual(1, s.Next.Color);
             s.Shoot(0);
             Assert.AreEqual('Ж', s.Next.Letter); // дальше — обычный генератор
+        }
+
+        [Test]
+        public void Advisor_SuggestsThirdColor()
+        {
+            var g = new GridModel(4, 6);
+            g[0, 0] = B('Ф', 2);
+            g[1, 0] = B('Щ', 2);
+            var hints = BlockAdvisor.Suggest(g, new SetLookup(), Rules, null, new[] { 'А' }, 4);
+            Assert.IsTrue(hints.Any(h => h.Color == 2 && h.Letter == null), "третий кубик цвета 2 в столбец 2");
+        }
+
+        [Test]
+        public void Advisor_SuggestsLetterThatCompletesWord_TargetFirst()
+        {
+            var g = new GridModel(4, 6);
+            FillRow(g, 0, "КО");
+            var hints = BlockAdvisor.Suggest(g, new SetLookup("КОТ", "КОД"), Rules, "КОД", new[] { 'Т', 'Д', 'Ы' }, 4);
+            var t = hints.Single(h => h.Letter == 'Т');
+            var d = hints.Single(h => h.Letter == 'Д');
+            Assert.Greater(d.Weight, t.Weight, "цель важнее обычного слова");
+            Assert.IsFalse(hints.Any(h => h.Letter == 'Ы'));
+        }
+
+        [Test]
+        public void Advisor_SuggestsThirdSameLetter_Vertically()
+        {
+            var g = new GridModel(4, 6);
+            g[3, 0] = B('О', 0);
+            g[3, 1] = B('О', 1);
+            var hints = BlockAdvisor.Suggest(g, new SetLookup(), Rules, null, new[] { 'А' }, 4);
+            Assert.IsTrue(hints.Any(h => h.Letter == 'О' && h.Color == null));
+        }
+
+        [Test]
+        public void Advisor_NoHintsOnEmptyBoard()
+        {
+            Assert.IsEmpty(BlockAdvisor.Suggest(new GridModel(4, 6), new SetLookup("КОТ"), Rules, "КОТ", new[] { 'К' }, 4));
         }
 
         [Test]
