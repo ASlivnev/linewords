@@ -96,7 +96,7 @@ namespace WordsBlocks.Game
             LoadSaves();
             // Первый запуск — сразу обучение.
             if (GamePlatform.Current.GetInt(TutorialDoneKey, 0) == 0) StartTutorial();
-            else ShowMenu();
+            else if (!TryContinueSavedGame()) ShowMenu(); // вернулись в игру — продолжаем с того же места
         }
 
         /// <summary>Прочитать всё сохранённое: звук, кошелёк, язык.</summary>
@@ -188,7 +188,8 @@ namespace WordsBlocks.Game
         {
             ClearScreen();
             GamePlatform.Current.GameplayStop();
-            MenuScreen.Create(_root, _lang, d => StartRound(d), SwitchLanguage, StartTutorial);
+            System.Action onContinue = LoadSavedGame() != null ? () => TryContinueSavedGame() : (System.Action)null;
+            MenuScreen.Create(_root, _lang, d => StartRound(d), SwitchLanguage, StartTutorial, onContinue);
         }
 
         private void SwitchLanguage()
@@ -202,8 +203,9 @@ namespace WordsBlocks.Game
 
         /// <param name="target">null — выбрать новое слово; иначе повторить раунд с этим словом.</param>
         /// <param name="scripted">Заранее заданные первые кубики (обучение).</param>
+        /// <param name="persist">Сохранять ли игру для продолжения (обучение не сохраняется).</param>
         private void StartRound(DifficultySettings difficulty, string target = null,
-            System.Collections.Generic.IEnumerable<(char, int)> scripted = null)
+            System.Collections.Generic.IEnumerable<(char, int)> scripted = null, bool persist = true)
         {
             ClearScreen();
             _difficulty = difficulty;
@@ -218,18 +220,73 @@ namespace WordsBlocks.Game
             _wallet.StartRound();
             _bestWords = GamePlatform.Current.GetInt(BestWordsKey(difficulty), 0);
             _bestAtGameStart = _bestWords;
-            _recordCelebrated = false;
+            BuildGameScreen();
+            if (persist) SaveGame();
+        }
+
+        /// <summary>Экран игры для текущей _session: поле, HUD, бустеры, окно слова.</summary>
+        private void BuildGameScreen()
+        {
+            _recordCelebrated = _session.Solved > _bestAtGameStart; // при продолжении — салют уже был
             _board = BoardView.Create(_root);
             _board.CellClicked += OnCellClicked;
             _hud = HudView.Create(_root, ShowMenu, Restart);
-            _hud.Bind(_lang, target);
-            _hud.SetWords(0, _bestWords, false);
+            _hud.Bind(_lang, _session.Target);
+            _hud.SetWords(_session.Solved, _bestWords, _session.Solved > _bestAtGameStart);
             _boosters = BoosterBar.Create(_root, OnBoosterClicked);
             _popup = WordPopup.Create(_root);
             OnWalletChanged();
 
             Relayout();
             GamePlatform.Current.GameplayStart();
+        }
+
+        // ---------- Сохранение игры для продолжения ----------
+
+        private void SaveGame()
+        {
+            if (_session == null || _tutorialActive || _session.IsOver) return;
+            var saved = SavedGame.Capture(_session, _wallet, _lang.Code, _bestAtGameStart);
+            GamePlatform.Current.SetString(SavedGame.Key, JsonUtility.ToJson(saved));
+        }
+
+        private static void ClearSavedGame() => GamePlatform.Current.SetString(SavedGame.Key, "");
+
+        /// <summary>Сохранённая игра для текущего языка или null.</summary>
+        private SavedGame LoadSavedGame()
+        {
+            var json = GamePlatform.Current.GetString(SavedGame.Key, "");
+            if (string.IsNullOrEmpty(json)) return null;
+            try
+            {
+                var saved = JsonUtility.FromJson<SavedGame>(json);
+                return saved != null && saved.IsValidFor(_lang) ? saved : null;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[WordsBlocks] Saved game is corrupted, ignoring: {e.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>Продолжить сохранённую игру: те же плитки, цель, счёт, бустеры. false — сохранения нет.</summary>
+        private bool TryContinueSavedGame()
+        {
+            var saved = LoadSavedGame();
+            if (saved == null) return false;
+
+            ClearScreen();
+            _difficulty = saved.Difficulty;
+            _session = saved.Restore(_lang, _random);
+            _wallet.StartRound();
+            if (saved.freeBoosters != null)
+                for (var i = 0; i < BoosterConfig.All.Length && i < saved.freeBoosters.Length; i++)
+                    _wallet.RestoreFree(BoosterConfig.All[i], saved.freeBoosters[i]);
+            _bestWords = GamePlatform.Current.GetInt(BestWordsKey(_difficulty), 0);
+            _bestAtGameStart = saved.bestAtStart;
+            BuildGameScreen();
+            Debug.Log($"[WordsBlocks] Continued saved game: {saved.difficulty}, target {saved.target}, words {saved.solved}");
+            return true;
         }
 
         /// <summary>Следующее слово из «колоды»: без повторов, пока не выпадут все слова этой длины.</summary>
@@ -399,6 +456,17 @@ namespace WordsBlocks.Game
             _board.SetInteractable(false);
             var audio = AudioManager.Instance;
 
+            // Итог хода фиксируем сразу (до анимаций), чтобы закрытие игры посреди анимации ничего не потеряло.
+            var turnTarget = _session.Target;
+            _wallet.AddPoints(result.ScoreGained);
+            if (result.Won && !_tutorialActive)
+            {
+                SaveRecord();
+                _session.SetTarget(PickTarget(_difficulty, turnTarget));
+            }
+            if (_session.IsOver) ClearSavedGame();
+            else SaveGame();
+
             if (result.Block != null)
             {
                 audio?.Play(Sfx.Shot);
@@ -435,7 +503,7 @@ namespace WordsBlocks.Game
                 yield return _board.AnimateHighlight(step.Removed);
                 foreach (var m in step.Matches.Where(m => m.Kind == MatchKind.Word))
                 {
-                    var isTarget = m.Word == _session.Target;
+                    var isTarget = m.Word == turnTarget;
                     // У собранной цели — счёт слов за игру и рекорд (в обучении не показываем).
                     var stats = isTarget && !_tutorialActive
                         ? _lang.Tr("words_solved", _session.Solved, Mathf.Max(_bestWords, _session.Solved))
@@ -446,7 +514,6 @@ namespace WordsBlocks.Game
                 yield return _board.AnimateMoves(step.Moves);
             }
 
-            _wallet.AddPoints(result.ScoreGained);
             for (var c = 0; c < _session.Grid.Columns; c++)
                 _board.SetColumnBlocked(c, _session.Grid.IsColumnFull(c));
 
@@ -467,11 +534,9 @@ namespace WordsBlocks.Game
             {
                 // Цель собрана — игра продолжается на том же поле с новой целью.
                 audio?.Play(Sfx.Win);
-                UpdateRecord();
+                CelebrateRecordIfBeaten();
                 _hud.SetWords(_session.Solved, _bestWords, _session.Solved > _bestAtGameStart, animate: true);
-                var next = PickTarget(_difficulty, _session.Target);
-                _session.SetTarget(next);
-                _hud.SetTarget(next);
+                _hud.SetTarget(_session.Target); // новая цель уже выбрана и сохранена в начале хода
             }
 
             if (_session.IsOver)
@@ -525,7 +590,7 @@ namespace WordsBlocks.Game
             }
 
             var colors = DifficultyPresets.Easy.ColorCount;
-            StartRound(DifficultyPresets.Easy, t.target, t.target.Select((ch, i) => (ch, i % colors)).ToList());
+            StartRound(DifficultyPresets.Easy, t.target, t.target.Select((ch, i) => (ch, i % colors)).ToList(), persist: false);
             _tutorialActive = true;
             _tutorial = TutorialOverlay.Create(_root, _lang, SkipTutorial);
             StartCoroutine(TutorialFlow(t));
@@ -616,14 +681,18 @@ namespace WordsBlocks.Game
 
         private static void MarkTutorialDone() => GamePlatform.Current.SetInt(TutorialDoneKey, 1);
 
-        private void UpdateRecord()
+        /// <summary>Сохранить рекорд сразу после хода (до анимаций).</summary>
+        private void SaveRecord()
         {
             if (_session.Solved <= _bestWords) return;
             _bestWords = _session.Solved;
             GamePlatform.Current.SetInt(BestWordsKey(_difficulty), _bestWords);
+        }
 
-            // Рекорд побит — конфетти один раз за игру, в момент, когда счёт превысил прежний рекорд.
-            if (_recordCelebrated) return;
+        /// <summary>Рекорд побит — конфетти один раз за игру, в момент, когда счёт превысил прежний рекорд.</summary>
+        private void CelebrateRecordIfBeaten()
+        {
+            if (_recordCelebrated || _session.Solved <= _bestAtGameStart) return;
             _recordCelebrated = true;
             Confetti.Burst(_screen.transform, _lang.Tr("new_record")); // поверх всего экрана, даже экрана проигрыша
             AudioManager.Instance?.Play(Sfx.Word);
@@ -638,6 +707,7 @@ namespace WordsBlocks.Game
             var text = _lang.Tr("lose_text", _session.Solved, _bestWords, _session.Score);
             if (newRecord) text += "\n" + _lang.Tr("new_record");
             GamePlatform.Current.GameplayStop();
+            ClearSavedGame();
 
             // Между играми — межраундовая реклама (площадка сама решает, показывать ли её).
             ResultScreen.Create(_root, _lang.Tr("lose_title"), text, newRecord ? Palette.Accent : Palette.BlockColor(0),

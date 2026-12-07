@@ -460,6 +460,47 @@ namespace WordsBlocks.Tests
         }
 
         [Test]
+        public void SavedGame_RoundTrip_RestoresBoardAndProgress()
+        {
+            var pack = LanguagePack.Load("ru");
+            var store = new MemoryStore();
+            var wallet = new Wallet(store);
+            wallet.StartRound();
+            wallet.TryUse(BoosterType.Row);
+
+            var s = new GameSession(DifficultyPresets.Medium, pack.Words, pack.LetterWeights, pack.Words.MaxLength,
+                "КОРОВА", new System.Random(7));
+            var rnd = new System.Random(3);
+            for (var i = 0; i < 12 && !s.IsOver; i++)
+            {
+                var cols = Enumerable.Range(0, s.Grid.Columns).Where(s.CanShoot).ToList();
+                s.Shoot(cols[rnd.Next(cols.Count)]);
+            }
+
+            var json = JsonUtility.ToJson(WordsBlocks.Game.SavedGame.Capture(s, wallet, "ru", 5));
+            var saved = JsonUtility.FromJson<WordsBlocks.Game.SavedGame>(json);
+            Assert.IsTrue(saved.IsValidFor(pack));
+            Assert.AreEqual(0, saved.freeBoosters[(int)BoosterType.Row]);
+            Assert.AreEqual(1, saved.freeBoosters[(int)BoosterType.Hammer]);
+            Assert.AreEqual(5, saved.bestAtStart);
+
+            var r = saved.Restore(pack, new System.Random(1));
+            Assert.AreEqual(s.Target, r.Target);
+            Assert.AreEqual(s.Score, r.Score);
+            Assert.AreEqual(s.Shots, r.Shots);
+            Assert.AreEqual(s.Solved, r.Solved);
+            Assert.AreEqual(s.Next.Letter, r.Next.Letter);
+            Assert.AreEqual(s.Next.Color, r.Next.Color);
+            for (var c = 0; c < s.Grid.Columns; c++)
+            for (var row = 0; row < s.Grid.Rows; row++)
+            {
+                Assert.AreEqual(s.Grid[c, row]?.Letter, r.Grid[c, row]?.Letter, $"cell {c},{row}");
+                Assert.AreEqual(s.Grid[c, row]?.Color, r.Grid[c, row]?.Color, $"cell {c},{row}");
+            }
+            Assert.IsFalse(saved.IsValidFor(LanguagePack.Load("en")), "save from another language is ignored");
+        }
+
+        [Test]
         public void EnglishLanguagePack_Loads()
         {
             var pack = LanguagePack.Load("en");

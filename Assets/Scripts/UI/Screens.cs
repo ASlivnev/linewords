@@ -251,7 +251,7 @@ namespace WordsBlocks.UI
     public sealed class MenuScreen : MonoBehaviour
     {
         public static MenuScreen Create(Transform parent, LanguagePack lang, Action<DifficultySettings> onPlay,
-            Action onSwitchLanguage, Action onHowToPlay)
+            Action onSwitchLanguage, Action onHowToPlay, Action onContinue = null)
         {
             var root = UiFactory.Rect("Menu", parent).Stretch();
             var menu = root.gameObject.AddComponent<MenuScreen>();
@@ -270,12 +270,21 @@ namespace WordsBlocks.UI
             title.resizeTextMinSize = 50;
             title.resizeTextMaxSize = 110;
 
+            // Есть незаконченная игра — большая кнопка «Продолжить» над выбором сложности.
+            if (onContinue != null)
+                UiFactory.Button("Continue", box, lang.Tr("continue_game"), Palette.Button, 56, () =>
+                    {
+                        AudioManager.Instance?.Play(Sfx.Click);
+                        onContinue();
+                    })
+                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, -330f), new Vector2(720f, 140f));
+
             UiFactory.Text("Subtitle", box, lang.Tr("choose_difficulty"), 46, Palette.TextDim, TextAnchor.MiddleCenter,
                     FontStyle.Bold)
-                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -340f), new Vector2(900f, 70f));
+                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, onContinue != null ? -455f : -340f), new Vector2(900f, 70f));
 
             Color[] difficultyColors = { Palette.Button, Palette.ButtonWarm, Palette.BlockColor(0) };
-            var y = -480f;
+            var y = onContinue != null ? -580f : -480f;
             var index = 0;
             foreach (var d in DifficultyPresets.All)
             {

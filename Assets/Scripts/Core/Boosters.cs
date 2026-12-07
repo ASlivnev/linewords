@@ -79,6 +79,13 @@ namespace WordsBlocks.Core
             Changed?.Invoke();
         }
 
+        /// <summary>Восстановить оставшиеся бесплатные бустеры раунда (продолжение сохранённой игры).</summary>
+        public void RestoreFree(BoosterType type, int count)
+        {
+            _free[(int)type] = Math.Max(0, count);
+            Changed?.Invoke();
+        }
+
         /// <summary>Списать один бустер: сначала бесплатный, потом купленный.</summary>
         public bool TryUse(BoosterType type)
         {

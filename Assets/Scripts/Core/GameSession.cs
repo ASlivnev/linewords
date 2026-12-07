@@ -83,6 +83,14 @@ namespace WordsBlocks.Core
             Next = CreateBlock();
         }
 
+        /// <summary>Восстановить счётчики игры из сохранения (поле — через AddPreset, следующий кубик — через scripted).</summary>
+        public void RestoreProgress(int solved, int score, int shots)
+        {
+            Solved = solved;
+            Score = score;
+            Shots = shots;
+        }
+
         /// <summary>Поставить кубик заранее (обучение). Столбец должен оставаться заполненным сверху без дыр.</summary>
         public Block AddPreset(int col, int row, char letter, int color)
         {
