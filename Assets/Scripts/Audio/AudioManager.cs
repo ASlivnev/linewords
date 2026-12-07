@@ -30,6 +30,7 @@ namespace WordsBlocks.Audio
         private AudioSource _sfx;
         private AudioClip[] _clips;
         private Task<float[]> _musicTask;
+        private bool _musicStarted;
 
         public static AudioManager Instance { get; private set; }
 
@@ -68,9 +69,16 @@ namespace WordsBlocks.Audio
             _clips[(int)Sfx.Word] = Clip("word", Synth.Notes(new[] { 72, 76, 79, 84 }, 0.08f, 0.35f, 0.22f));
             _clips[(int)Sfx.Win] = Clip("win", Synth.Notes(new[] { 72, 76, 79, 84, 88, 91 }, 0.1f, 0.5f, 0.22f));
             _clips[(int)Sfx.Lose] = Clip("lose", Synth.Notes(new[] { 67, 63, 60 }, 0.18f, 0.5f, 0.22f));
+        }
 
-            // Музыка генерируется в фоне (≈0.5–2 с), чтобы не тормозить запуск.
-            // В WebGL потоков нет — генерируем по шагам в корутине, по аккорду за кадр.
+        /// <summary>
+        /// Сгенерировать и запустить музыку. Вызывается, когда игра уже на экране (после загрузки),
+        /// чтобы генерация не замедляла запуск. В WebGL потоков нет — генерация мелкими порциями по кадрам.
+        /// </summary>
+        public void StartMusic()
+        {
+            if (_musicStarted) return;
+            _musicStarted = true;
             if (Application.platform == RuntimePlatform.WebGLPlayer)
                 StartCoroutine(GenerateMusicOverFrames());
             else

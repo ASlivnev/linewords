@@ -90,6 +90,7 @@ namespace WordsBlocks.Audio
                             var trem = 1f + 0.12f * MathF.Sin(TwoPi * 0.25f * t + note);
                             pad[(start + i) % total] += 0.026f * env * trem * Warm(phase + TwoPi * fd * t);
                         }
+                        yield return null; // мелкие порции — в WebGL генерация идёт по кадрам и не дёргает экран
                     }
                 }
 
@@ -117,10 +118,13 @@ namespace WordsBlocks.Audio
             var delay = (int)(beat * 0.75f * SampleRate);
             var echo = new float[total];
             for (var pass = 0; pass < 3; pass++)
-            for (var i = 0; i < total; i++)
             {
-                var j = (i - delay + total) % total;
-                echo[i] = (arp[j] + echo[j]) * 0.38f;
+                for (var i = 0; i < total; i++)
+                {
+                    var j = (i - delay + total) % total;
+                    echo[i] = (arp[j] + echo[j]) * 0.38f;
+                }
+                yield return null;
             }
 
             var mix = new float[total];
@@ -133,6 +137,7 @@ namespace WordsBlocks.Audio
                 mix[i] = lp;
                 peak = Math.Max(peak, Math.Abs(lp));
             }
+            yield return null;
 
             var gain = peak > 0f ? 0.55f / peak : 1f;
             for (var i = 0; i < total; i++) mix[i] *= gain;

@@ -91,20 +91,57 @@ namespace WordsBlocks.Game
                 es.transform.SetParent(transform, false);
             }
 
+            // Сразу — экран загрузки (продолжает полосу HTML-загрузчика с 70%), чтобы не было «просто фона».
+            _loading = LoadingScreen.Create(_screen.transform, 0.7f);
         }
 
-        private void Start()
+        private LoadingScreen _loading;
+        private const float PlatformInitTimeout = 10f;
+
+        private void Start() => StartCoroutine(Boot());
+
+        /// <summary>
+        /// Загрузка по шагам, между которыми отрисовывается кадр — полоса загрузки движется, экран не «висит»:
+        /// SDK площадки → сохранения → словарь → меню/обучение/продолжение. Музыка — только после этого.
+        /// </summary>
+        private IEnumerator Boot()
         {
+            yield return null;
+
             // SDK площадки инициализируем здесь, а не в RuntimeInitializeOnLoadMethod (требование CrazyGames).
-            // Сохранения (язык, звук, история слов) читаются только после инициализации.
-            GamePlatform.Current.Init(OnPlatformReady);
-        }
+            var ready = false;
+            GamePlatform.Current.Init(() => ready = true);
+            for (var t = 0f; !ready && t < PlatformInitTimeout; t += Time.unscaledDeltaTime)
+            {
+                _loading.SetProgress(0.7f + 0.1f * t / PlatformInitTimeout);
+                yield return null;
+            }
+            if (!ready)
+            {
+                Debug.LogWarning("[WordsBlocks] Platform init timed out, continuing without it");
+                GamePlatform.Current = new DefaultPlatform();
+            }
+            Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}, locale: {GamePlatform.Current.Locale}");
 
-        private void OnPlatformReady()
-        {
-            Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}");
-            LoadSaves();
+            // Сохранения (звук, кошелёк) — быстро.
+            _loading.SetProgress(0.82f);
+            AudioManager.Instance.LoadSettings();
+            _wallet = new Wallet(GamePlatform.Current);
+            _wallet.Changed += OnWalletChanged;
+            yield return null;
+            yield return null;
+
+            // Словарь — самый тяжёлый шаг (разбор JSON). Перед ним даём отрисоваться полосе.
+            _loading.SetProgress(0.9f);
+            yield return null;
+            LoadLanguage(LanguageRegistry.Current);
+            _loading.SetProgress(0.98f);
+            yield return null;
+
             StartupRoute();
+            _loading.Hide();
+            _loading = null;
+            AudioManager.Instance.StartMusic(); // генерация музыки — когда игра уже на экране
         }
 
         /// <summary>
@@ -212,16 +249,7 @@ namespace WordsBlocks.Game
             ClearScreen();
             GamePlatform.Current.GameplayStop();
             System.Action onContinue = LoadSavedGame() != null ? () => TryContinueSavedGame() : (System.Action)null;
-            MenuScreen.Create(_root, _lang, d => StartRound(d), SwitchLanguage, StartTutorial, onContinue);
-        }
-
-        private void SwitchLanguage()
-        {
-            var list = LanguageRegistry.Available;
-            var next = list[(list.ToList().IndexOf(_lang.Code) + 1) % list.Count];
-            LanguageRegistry.Current = next;
-            LoadLanguage(next);
-            ShowMenu();
+            MenuScreen.Create(_root, _lang, d => StartRound(d), StartTutorial, onContinue);
         }
 
         /// <param name="target">null — выбрать новое слово; иначе повторить раунд с этим словом.</param>

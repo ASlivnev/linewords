@@ -12,6 +12,9 @@ namespace WordsBlocks.Platform
     {
         string Name { get; }
 
+        /// <summary>Язык игрока от площадки, например "ru-RU" (после Init). null — площадка не знает.</summary>
+        string Locale { get; }
+
         /// <summary>Инициализация SDK. Остальные методы можно вызывать только после onReady.</summary>
         void Init(Action onReady);
 
@@ -55,6 +58,7 @@ namespace WordsBlocks.Platform
     public sealed class DefaultPlatform : IGamePlatform
     {
         public string Name => "Default";
+        public string Locale => null;
 
         public void Init(Action onReady) => onReady();
         public void GameplayStart() { }

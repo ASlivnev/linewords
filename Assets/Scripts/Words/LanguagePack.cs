@@ -82,33 +82,12 @@ namespace WordsBlocks.Words
                 var asset = Resources.Load<TextAsset>($"{Root}/languages");
                 _manifest = asset != null
                     ? JsonUtility.FromJson<LanguageManifestJson>(asset.text)
-                    : new LanguageManifestJson { languages = new[] { "ru" }, defaultLanguage = "ru" };
+                    : new LanguageManifestJson { languages = new[] { "en" }, defaultLanguage = "en" };
                 return _manifest;
             }
         }
 
         public static IReadOnlyList<string> Available => Manifest.languages;
-
-        /// <summary>Язык системы, если он есть в игре; иначе язык по умолчанию из манифеста.</summary>
-        private static string SystemDefault()
-        {
-            string code;
-            switch (Application.systemLanguage)
-            {
-                case SystemLanguage.Russian:
-                case SystemLanguage.Ukrainian:
-                case SystemLanguage.Belarusian:
-                    code = "ru";
-                    break;
-                case SystemLanguage.English:
-                    code = "en";
-                    break;
-                default:
-                    code = Manifest.defaultLanguage;
-                    break;
-            }
-            return Array.IndexOf(Manifest.languages, code) >= 0 ? code : Manifest.defaultLanguage;
-        }
 
         /// <summary>Название языка из его language.json (для меню и отладки).</summary>
         public static string DisplayName(string code)
@@ -117,14 +96,50 @@ namespace WordsBlocks.Words
             return asset != null ? JsonUtility.FromJson<LanguageJson>(asset.text).name : code;
         }
 
+        /// <summary>
+        /// Язык игры: определяется по языку игрока от площадки (CrazyGames SDK → SystemInfo.locale),
+        /// иначе по языку системы. По умолчанию — английский. В редакторе и Development-сборках
+        /// язык можно принудительно выбрать в дебаг-панели.
+        /// </summary>
         public static string Current
         {
             get
             {
-                var saved = GamePlatform.Current.GetString(PrefKey, "");
-                return Array.IndexOf(Manifest.languages, saved) >= 0 ? saved : SystemDefault();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                var forced = GamePlatform.Current.GetString(PrefKey, "");
+                if (Array.IndexOf(Manifest.languages, forced) >= 0) return forced;
+#endif
+                return Detect();
             }
             set => GamePlatform.Current.SetString(PrefKey, value);
+        }
+
+        private static string Detect()
+        {
+            var code = FromLocale(GamePlatform.Current.Locale) ?? FromSystemLanguage(Application.systemLanguage);
+            return Array.IndexOf(Manifest.languages, code) >= 0 ? code : Manifest.defaultLanguage;
+        }
+
+        /// <summary>"ru-RU", "uk", "kk-KZ"… → "ru"; любой другой — "en"; пусто — null.</summary>
+        public static string FromLocale(string locale)
+        {
+            if (string.IsNullOrEmpty(locale)) return null;
+            var lang = locale.Split('-', '_')[0].Trim().ToLowerInvariant();
+            // Русскоязычная аудитория: Россия, Украина, Беларусь, Казахстан.
+            return lang == "ru" || lang == "uk" || lang == "be" || lang == "kk" ? "ru" : "en";
+        }
+
+        private static string FromSystemLanguage(SystemLanguage language)
+        {
+            switch (language)
+            {
+                case SystemLanguage.Russian:
+                case SystemLanguage.Ukrainian:
+                case SystemLanguage.Belarusian:
+                    return "ru";
+                default:
+                    return "en";
+            }
         }
     }
 }

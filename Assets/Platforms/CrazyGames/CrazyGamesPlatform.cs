@@ -14,6 +14,22 @@ public sealed class CrazyGamesPlatform : IGamePlatform
 
     public string Name => "CrazyGames";
 
+    public string Locale
+    {
+        get
+        {
+            try
+            {
+                return CrazySDK.IsInitialized ? CrazySDK.User.SystemInfo?.locale : null;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[WordsBlocks] CrazySDK locale unavailable: {e.Message}");
+                return null;
+            }
+        }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Register()
     {

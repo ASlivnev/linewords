@@ -592,6 +592,18 @@ namespace WordsBlocks.Tests
             Assert.IsFalse(saved.IsValidFor(LanguagePack.Load("en")), "save from another language is ignored");
         }
 
+        [TestCase("ru-RU", "ru")]
+        [TestCase("uk", "ru")]
+        [TestCase("kk-KZ", "ru")]
+        [TestCase("be_BY", "ru")]
+        [TestCase("en-US", "en")]
+        [TestCase("de-DE", "en")]
+        [TestCase("", null)]
+        public void Language_FromLocale(string locale, string expected)
+        {
+            Assert.AreEqual(expected, LanguageRegistry.FromLocale(locale));
+        }
+
         [Test]
         public void EnglishLanguagePack_Loads()
         {

@@ -234,7 +234,7 @@ namespace WordsBlocks.UI
     public sealed class MenuScreen : MonoBehaviour
     {
         public static MenuScreen Create(Transform parent, LanguagePack lang, Action<DifficultySettings> onPlay,
-            Action onSwitchLanguage, Action onHowToPlay, Action onContinue = null)
+            Action onHowToPlay, Action onContinue = null)
         {
             var root = UiFactory.Rect("Menu", parent).Stretch();
             var menu = root.gameObject.AddComponent<MenuScreen>();
@@ -288,11 +288,6 @@ namespace WordsBlocks.UI
                     onHowToPlay();
                 })
                 .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 10f), new Vector2(560f, 100f));
-
-            if (LanguageRegistry.Available.Count > 1)
-                UiFactory.Button("Language", box, lang.Tr("language", lang.DisplayName), Palette.ButtonAlt, 40,
-                        () => onSwitchLanguage())
-                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 130f), new Vector2(560f, 100f));
 
             UiFactory.Text("Credits", box, lang.Tr("credits"), 26, Palette.TextDim)
                 .rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1000f, 60f));
