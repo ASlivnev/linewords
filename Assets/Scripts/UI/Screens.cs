@@ -37,7 +37,7 @@ namespace WordsBlocks.UI
         }
     }
 
-    /// <summary>Панель игры: меню / заново / звук, очки и цель. Раскладка — портрет (сверху) или альбом (слева).</summary>
+    /// <summary>Панель игры над полем: меню / заново / звук, очки и цель.</summary>
     public sealed class HudView : MonoBehaviour
     {
         private const float ButtonSize = 110f;
@@ -136,11 +136,13 @@ namespace WordsBlocks.UI
         public void LayoutPortrait(Rect area)
         {
             var rowY = area.yMax - ButtonSize * 0.5f;
-            Place(_menu, new Vector2(area.xMin + 120f, rowY), new Vector2(240f, ButtonSize));
+            // Узкая колонка (широкий монитор) — кнопка «Меню» уже, чтобы очкам хватило места.
+            var menuW = Mathf.Clamp(area.width * 0.26f, 170f, 240f);
+            Place(_menu, new Vector2(area.xMin + menuW * 0.5f, rowY), new Vector2(menuW, ButtonSize));
             Place(_mute, new Vector2(area.xMax - ButtonSize * 0.5f, rowY), Vector2.one * ButtonSize);
             Place(_restart, new Vector2(area.xMax - ButtonSize * 1.5f - Gap, rowY), Vector2.one * ButtonSize);
 
-            var scoreLeft = area.xMin + 240f + Gap;
+            var scoreLeft = area.xMin + menuW + Gap;
             var scoreRight = area.xMax - ButtonSize * 2f - Gap * 2f;
             Place(_scorePill, new Vector2((scoreLeft + scoreRight) * 0.5f, rowY),
                 new Vector2(Mathf.Max(100f, scoreRight - scoreLeft), ButtonSize * 0.8f));
@@ -148,25 +150,6 @@ namespace WordsBlocks.UI
             var panelTop = area.yMax - ButtonSize - Gap;
             var panelH = Mathf.Max(120f, panelTop - area.yMin);
             Place(_targetPanel, new Vector2(area.center.x, panelTop - panelH * 0.5f), new Vector2(area.width, panelH));
-        }
-
-        /// <summary>Альбом: колонка слева.</summary>
-        public void LayoutLandscape(Rect area)
-        {
-            var rowY = area.yMax - ButtonSize * 0.5f;
-            Place(_menu, new Vector2(area.center.x, rowY), new Vector2(area.width, ButtonSize));
-
-            var iconsY = rowY - ButtonSize - Gap;
-            var half = (ButtonSize + Gap) * 0.5f;
-            Place(_restart, new Vector2(area.center.x - half, iconsY), Vector2.one * ButtonSize);
-            Place(_mute, new Vector2(area.center.x + half, iconsY), Vector2.one * ButtonSize);
-
-            var scoreY = iconsY - ButtonSize - Gap;
-            Place(_scorePill, new Vector2(area.center.x, scoreY), new Vector2(area.width, ButtonSize * 0.8f));
-
-            var panelH = Mathf.Min(260f, scoreY - ButtonSize * 0.5f - Gap - area.yMin);
-            Place(_targetPanel, new Vector2(area.center.x, scoreY - ButtonSize * 0.5f - Gap - panelH * 0.5f),
-                new Vector2(area.width, panelH));
         }
 
         private static void Place(RectTransform rt, Vector2 pos, Vector2 size) =>
