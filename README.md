@@ -1,4 +1,4 @@
-# Строитель слов: формы (Word Builder: Shapes)
+# Строитель слов (Word Builder)
 
 Репозиторий: linewords.
 
@@ -10,7 +10,7 @@
 - Языки: `Assets/Resources/Languages/` (сейчас русский; инструкция по добавлению — в README там же)
 - Словарь: Викисловарь (CC BY-SA 4.0) через wiktextract / kaikki.org, сборка — `Tools/DictionaryBuilder/`
 - Портретная и альбомная ориентация, safe area; музыка и звуки синтезируются кодом
-- Стиль «три в ряд»: плитки-конфеты разных форм (у каждого цвета своя), графика генерируется кодом (`View/CandyArt.cs`)
+- Стиль «три в ряд»: глянцевые плитки, графика генерируется кодом (`View/CandyArt.cs`)
 - Шрифт: Nunito Black (SIL OFL 1.1), `Assets/Resources/Fonts`
 
 ## CrazyGames

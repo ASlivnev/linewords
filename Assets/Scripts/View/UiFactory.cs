@@ -280,15 +280,15 @@ namespace WordsBlocks.View
         public static readonly Color Panel = new Color(0.23f, 0.11f, 0.56f, 0.94f);
         public static readonly Color PanelLight = new Color(1f, 1f, 1f, 0.14f);
 
-        /// <summary>Цвета плиток (у каждого — своя форма, см. CandyArt.ShapeFor).</summary>
+        /// <summary>Цвета плиток. Сложность может использовать до BlockColors.Length цветов.</summary>
         public static readonly Color[] BlockColors =
         {
-            Hex(0xFF3B5C), // красный — круг
-            Hex(0x2D8CFF), // синий — квадрат
-            Hex(0x2FD16E), // зелёный — шестиугольник
-            Hex(0xFFC531), // жёлтый — ромб
-            Hex(0xB65CFF), // фиолетовый — восьмиугольник
-            Hex(0xFF8A2B), // оранжевый — пятиугольник
+            Hex(0xFF3B5C), // красный
+            Hex(0x2D8CFF), // синий
+            Hex(0x2FD16E), // зелёный
+            Hex(0xFFC531), // жёлтый
+            Hex(0xB65CFF), // фиолетовый
+            Hex(0xFF8A2B), // оранжевый
         };
 
         public static Color BlockColor(int index) => BlockColors[Math.Abs(index) % BlockColors.Length];

@@ -263,26 +263,19 @@ namespace WordsBlocks.UI
             var box = UiFactory.Rect("Content", root);
             FitToParent.Attach(box, new Vector2(1000f, 1500f), 1.25f);
 
-            // Логотип: разноцветное название + плитки-«формы», покачивающиеся волной.
-            var title = UiFactory.Text("Title", box, ColorfulTitle(lang.Tr("title")), 104, Color.white,
-                TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.supportRichText = true;
-            title.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(1000f, 150f));
+            var title = UiFactory.Text("Title", box, lang.Tr("title"), 110, Color.white, TextAnchor.MiddleCenter,
+                FontStyle.Bold);
+            title.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(1000f, 160f));
             title.resizeTextForBestFit = true;
             title.resizeTextMinSize = 50;
-            title.resizeTextMaxSize = 104;
-            var logoTiles = TileWord.Create(box, "LogoTiles");
-            ((RectTransform)logoTiles.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -290f), new Vector2(900f, 140f));
-            logoTiles.MaxTileSize = 130f;
-            logoTiles.Bob = true;
-            logoTiles.Set(lang.Tr("logo_tiles"));
+            title.resizeTextMaxSize = 110;
 
             UiFactory.Text("Subtitle", box, lang.Tr("choose_difficulty"), 46, Palette.TextDim, TextAnchor.MiddleCenter,
                     FontStyle.Bold)
-                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -455f), new Vector2(900f, 70f));
+                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -340f), new Vector2(900f, 70f));
 
             Color[] difficultyColors = { Palette.Button, Palette.ButtonWarm, Palette.BlockColor(0) };
-            var y = -580f;
+            var y = -480f;
             var index = 0;
             foreach (var d in DifficultyPresets.All)
             {
@@ -312,24 +305,6 @@ namespace WordsBlocks.UI
             UiFactory.Text("Credits", box, lang.Tr("credits"), 26, Palette.TextDim)
                 .rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1000f, 60f));
             return menu;
-        }
-
-        /// <summary>Каждая буква названия — своим цветом палитры плиток (rich text).</summary>
-        private static string ColorfulTitle(string title)
-        {
-            var sb = new System.Text.StringBuilder();
-            var i = 0;
-            foreach (var ch in title)
-            {
-                if (char.IsWhiteSpace(ch))
-                {
-                    sb.Append(ch);
-                    continue;
-                }
-                var c = Color.Lerp(Palette.BlockColor(i++), Color.white, 0.15f);
-                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append('>').Append(ch).Append("</color>");
-            }
-            return sb.ToString();
         }
     }
 

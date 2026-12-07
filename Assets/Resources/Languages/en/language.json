@@ -63,7 +63,6 @@
     { "k": "new_record", "v": "New record!" },
     { "k": "hud_words", "v": "Words: {0} · Best: {1}" },
     { "k": "combo", "v": "Combo ×{0}!" },
-    { "k": "logo_tiles", "v": "SHAPES" },
     { "k": "credits", "v": "Dictionary: Wiktionary (CC BY-SA), wiktextract / kaikki.org" }
   ]
 }

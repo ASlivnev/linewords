@@ -64,7 +64,6 @@
     { "k": "new_record", "v": "Новый рекорд!" },
     { "k": "hud_words", "v": "Слов: {0} · Рекорд: {1}" },
     { "k": "combo", "v": "Комбо ×{0}!" },
-    { "k": "logo_tiles", "v": "ФОРМЫ" },
     { "k": "credits", "v": "Словарь: Викисловарь (CC BY-SA), wiktextract / kaikki.org" }
   ]
 }

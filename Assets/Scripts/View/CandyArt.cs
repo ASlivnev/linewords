@@ -4,19 +4,8 @@ using UnityEngine;
 
 namespace WordsBlocks.View
 {
-    /// <summary>Форма плитки. У каждого цвета своя — как у конфет в играх «три в ряд».</summary>
-    public enum TileShape
-    {
-        Circle,
-        Square,
-        Hexagon,
-        Diamond,
-        Octagon,
-        Pentagon,
-    }
-
     /// <summary>
-    /// Процедурная «конфетная» графика: глянцевые плитки разных форм, объёмные кнопки, панели, мягкие круги.
+    /// Процедурная «конфетная» графика: глянцевые плитки, объёмные кнопки, панели, мягкие круги.
     /// Всё рисуется через SDF (signed distance) со сглаживанием и кешируется.
     /// </summary>
     public static class CandyArt
@@ -29,12 +18,9 @@ namespace WordsBlocks.View
         private static Sprite _softCircle;
         private static Sprite _star;
 
-        public static TileShape ShapeFor(int colorIndex) =>
-            (TileShape)(Math.Abs(colorIndex) % Enum.GetValues(typeof(TileShape)).Length);
-
         // ---------- Плитки ----------
 
-        /// <summary>Глянцевая плитка цвета colorIndex (форма зависит от цвета). Квадрат 128x128 с тенью снизу.</summary>
+        /// <summary>Глянцевая квадратная плитка цвета colorIndex: 128x128 с тенью снизу.</summary>
         public static Sprite Tile(int colorIndex)
         {
             if (Tiles.TryGetValue(colorIndex, out var cached) && cached != null) return cached;
@@ -47,7 +33,6 @@ namespace WordsBlocks.View
         public static Color32[] RenderTile(int colorIndex)
         {
             var color = Palette.BlockColor(colorIndex);
-            var shape = ShapeFor(colorIndex);
             var light = Color.Lerp(color, Color.white, 0.42f);
             var dark = Color.Lerp(color, Color.black, 0.1f);
             var rim = Color.Lerp(color, Color.black, 0.45f);
@@ -61,8 +46,8 @@ namespace WordsBlocks.View
             for (var x = 0; x < TileSize; x++)
             {
                 var p = new Vector2(x + 0.5f, y + 0.5f);
-                var d = ShapeSdf(shape, p - center, radius);
-                var ds = ShapeSdf(shape, p - center - shadowOffset, radius);
+                var d = TileSdf(p - center, radius);
+                var ds = TileSdf(p - center - shadowOffset, radius);
 
                 // Тень под плиткой.
                 var shadowA = Mathf.Clamp01(0.5f - ds / 3f) * 0.35f;
@@ -101,68 +86,13 @@ namespace WordsBlocks.View
             return pixels;
         }
 
-        private static float ShapeSdf(TileShape shape, Vector2 p, float r)
-        {
-            const float round = 9f; // скругление углов
-            switch (shape)
-            {
-                case TileShape.Circle:
-                    return p.magnitude - r;
-                case TileShape.Square:
-                    return RoundBox(p, new Vector2(r - 3f, r - 3f), 22f);
-                case TileShape.Hexagon:
-                    return Hexagon(new Vector2(p.y, p.x), r - round) - round;
-                case TileShape.Diamond:
-                {
-                    var q = new Vector2((p.x + p.y) * 0.7071f, (p.y - p.x) * 0.7071f);
-                    return RoundBox(q, new Vector2(r * 0.86f, r * 0.86f), 16f);
-                }
-                case TileShape.Octagon:
-                    return Octagon(p, r - round * 0.6f) - round * 0.6f;
-                default:
-                    return Pentagon(new Vector2(p.x, -p.y + r * 0.1f), r * 0.86f - round) - round;
-            }
-        }
+        /// <summary>Скруглённый квадрат.</summary>
+        private static float TileSdf(Vector2 p, float r) => RoundBox(p, new Vector2(r - 3f, r - 3f), 22f);
 
         private static float RoundBox(Vector2 p, Vector2 b, float r)
         {
             var q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - b + new Vector2(r, r);
             return Vector2.Max(q, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - r;
-        }
-
-        // SDF правильных многоугольников — по формулам Иниго Килеса (iquilezles.org).
-        private static float Hexagon(Vector2 p, float r)
-        {
-            var k = new Vector3(-0.866025404f, 0.5f, 0.577350269f);
-            p = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y));
-            var kxy = new Vector2(k.x, k.y);
-            p -= 2f * Mathf.Min(Vector2.Dot(kxy, p), 0f) * kxy;
-            p -= new Vector2(Mathf.Clamp(p.x, -k.z * r, k.z * r), r);
-            return p.magnitude * Mathf.Sign(p.y);
-        }
-
-        private static float Octagon(Vector2 p, float r)
-        {
-            var k = new Vector3(-0.9238795325f, 0.3826834323f, 0.4142135623f);
-            p = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y));
-            var a = new Vector2(k.x, k.y);
-            var b = new Vector2(-k.x, k.y);
-            p -= 2f * Mathf.Min(Vector2.Dot(a, p), 0f) * a;
-            p -= 2f * Mathf.Min(Vector2.Dot(b, p), 0f) * b;
-            p -= new Vector2(Mathf.Clamp(p.x, -k.z * r, k.z * r), r);
-            return p.magnitude * Mathf.Sign(p.y);
-        }
-
-        private static float Pentagon(Vector2 p, float r)
-        {
-            var k = new Vector3(0.809016994f, 0.587785252f, 0.726542528f);
-            p.x = Mathf.Abs(p.x);
-            var a = new Vector2(-k.x, k.y);
-            var b = new Vector2(k.x, k.y);
-            p -= 2f * Mathf.Min(Vector2.Dot(a, p), 0f) * a;
-            p -= 2f * Mathf.Min(Vector2.Dot(b, p), 0f) * b;
-            p -= new Vector2(Mathf.Clamp(p.x, -r * k.z, r * k.z), r);
-            return p.magnitude * Mathf.Sign(p.y);
         }
 
         // ---------- Кнопки и панели ----------
