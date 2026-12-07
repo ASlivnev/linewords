@@ -94,9 +94,17 @@ namespace WordsBlocks.Game
         {
             Debug.Log($"[WordsBlocks] Platform: {GamePlatform.Current.Name}");
             LoadSaves();
-            // Первый запуск — сразу обучение.
+            StartupRoute();
+        }
+
+        /// <summary>
+        /// Куда попадает игрок при запуске: нет сохранений (новый игрок или всё стёрто) — обучение;
+        /// есть незаконченная игра — продолжаем её; иначе — меню.
+        /// </summary>
+        private void StartupRoute()
+        {
             if (GamePlatform.Current.GetInt(TutorialDoneKey, 0) == 0) StartTutorial();
-            else if (!TryContinueSavedGame()) ShowMenu(); // вернулись в игру — продолжаем с того же места
+            else if (!TryContinueSavedGame()) ShowMenu();
         }
 
         /// <summary>Прочитать всё сохранённое: звук, кошелёк, язык.</summary>
@@ -132,10 +140,12 @@ namespace WordsBlocks.Game
                              string.Join(" / ", BoosterConfig.All.Select(t => $"{t} {_wallet.Owned(t)}")),
                 ClearSaves = () =>
                 {
+                    // Сначала закрываем текущий экран (выход из обучения пишет «пройдено»), потом стираем всё.
+                    _debugPanel.Close();
+                    ClearScreen();
                     GamePlatform.Current.DeleteAllSaves();
                     LoadSaves();
-                    _debugPanel.Close();
-                    ShowMenu();
+                    StartupRoute(); // как у нового игрока — с обучения
                     Debug.Log("[WordsBlocks] Debug: saves cleared");
                 },
                 SetLanguage = code =>
