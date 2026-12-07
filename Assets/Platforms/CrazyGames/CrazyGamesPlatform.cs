@@ -55,11 +55,15 @@ public sealed class CrazyGamesPlatform : IGamePlatform
     public void ShowMidgameAd(Action onDone)
     {
         // SDK сам ставит игру на паузу (timeScale = 0) и глушит звук на время рекламы.
+        // Площадке сообщаем о перерыве в геймплее и возобновляем его после рекламы.
+        var wasPlaying = _inGameplay;
+        GameplayStop();
         var done = false;
         void Finish()
         {
             if (done) return;
             done = true;
+            if (wasPlaying) GameplayStart();
             onDone();
         }
 

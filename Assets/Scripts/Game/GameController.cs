@@ -27,7 +27,6 @@ namespace WordsBlocks.Game
         private BoardView _board;
         private HudView _hud;
         private WordPopup _popup;
-        private WordToast _toast;
         private BoosterBar _boosters;
         private BoosterShop _shop;
         private BoosterType? _pendingBooster;
@@ -157,6 +156,8 @@ namespace WordsBlocks.Game
                     ShowMenu();
                 },
                 AddPoints = () => _wallet.AddPoints(1000),
+                AdsDisabled = () => AdsDisabledForDebug,
+                ToggleAds = () => AdsDisabledForDebug = !AdsDisabledForDebug,
             });
             _debugPanel.transform.SetAsLastSibling();
         }
@@ -186,7 +187,6 @@ namespace WordsBlocks.Game
             _board = null;
             _hud = null;
             _popup = null;
-            _toast = null;
             _boosters = null;
             _shop = null;
             _pendingBooster = null;
@@ -246,7 +246,6 @@ namespace WordsBlocks.Game
             _hud.Bind(_lang, _session.Target);
             _hud.SetWords(_session.Solved, _bestWords, _session.Solved > _bestAtGameStart);
             _boosters = BoosterBar.Create(_root, OnBoosterClicked);
-            _toast = WordToast.Create(_root);
             _popup = WordPopup.Create(_root);
             OnWalletChanged();
 
@@ -362,9 +361,6 @@ namespace WordsBlocks.Game
             }
 
             _board.Build(_difficulty.Columns, _difficulty.Rows, boardArea.size);
-            // Плашка обычного слова — поверх верхней части поля.
-            var toastSize = new Vector2(Mathf.Min(boardArea.width, 900f), 230f);
-            _toast.Layout(new Vector2(boardArea.center.x, boardArea.yMax - toastSize.y * 0.5f - 10f), toastSize);
             ((RectTransform)_board.transform).anchoredPosition = boardArea.center;
             _board.Restore(_session.Grid, _session.IsOver ? null : _session.Next);
             _board.SetInteractable(!_session.IsOver);
@@ -443,7 +439,7 @@ namespace WordsBlocks.Game
                     CloseShop();
                     SetPendingBooster(type); // сразу предлагаем применить купленное
                 },
-                onWatchAd: done => GamePlatform.Current.ShowRewardedAd(ok =>
+                onWatchAd: done => ShowRewarded(ok =>
                 {
                     if (ok)
                     {
@@ -519,17 +515,14 @@ namespace WordsBlocks.Game
                 yield return _board.AnimateHighlight(step.Removed);
                 foreach (var m in step.Matches.Where(m => m.Kind == MatchKind.Word))
                 {
-                    if (m.Word != turnTarget && !_tutorialActive)
-                    {
-                        // Обычное слово — плашка со значением, игра не останавливается.
-                        _toast.Show(_lang, m.Word);
-                        continue;
-                    }
-                    // Цель — окно со значением и «ОК», счёт слов и рекорд (в обучении без счёта).
-                    var stats = !_tutorialActive && m.Word == turnTarget
+                    // Окно со значением и «ОК»; у цели — ещё счёт слов и рекорд (в обучении без счёта).
+                    var isTarget = m.Word == turnTarget;
+                    var stats = isTarget && !_tutorialActive
                         ? _lang.Tr("words_solved", _session.Solved, Mathf.Max(_bestWords, _session.Solved))
                         : null;
-                    yield return _popup.Show(_lang, m.Word, m.Word == turnTarget, stats);
+                    yield return _popup.Show(_lang, m.Word, isTarget, stats);
+                    // После «ОК» — межстраничная реклама (частоту ограничивает площадка; в обучении не показываем).
+                    if (!_tutorialActive) yield return ShowInterstitial();
                 }
                 yield return _board.AnimateRemove(step.Removed);
                 yield return _board.AnimateMoves(step.Moves);
@@ -734,13 +727,62 @@ namespace WordsBlocks.Game
                 _lang, () => AfterBreak(() => StartRound(_difficulty)), () => AfterBreak(ShowMenu));
         }
 
+        // ---------- Реклама ----------
+
+        private const string DebugNoAdsKey = "WordsBlocks.Debug.NoAds";
+
+        /// <summary>Флажок «не показывать рекламу» из дебаг-панели. В релизной сборке всегда false.</summary>
+        private static bool AdsDisabledForDebug
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            get => PlayerPrefs.GetInt(DebugNoAdsKey, 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(DebugNoAdsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+#else
+            get => false;
+            set { }
+#endif
+        }
+
+        private void ShowMidgame(System.Action done)
+        {
+            if (AdsDisabledForDebug)
+            {
+                done();
+                return;
+            }
+            GamePlatform.Current.ShowMidgameAd(done);
+        }
+
+        /// <summary>Межстраничная реклама как корутина: ждёт, пока реклама закончится (или будет пропущена).</summary>
+        private IEnumerator ShowInterstitial()
+        {
+            var finished = false;
+            ShowMidgame(() => finished = true);
+            while (!finished) yield return null;
+        }
+
+        /// <summary>Реклама за награду. С флажком «без рекламы» награда выдаётся сразу (для тестов).</summary>
+        private void ShowRewarded(System.Action<bool> onResult)
+        {
+            if (AdsDisabledForDebug)
+            {
+                onResult(true);
+                return;
+            }
+            GamePlatform.Current.ShowRewardedAd(onResult);
+        }
+
         private bool _adInProgress;
 
         private void AfterBreak(System.Action next)
         {
             if (_adInProgress) return;
             _adInProgress = true;
-            GamePlatform.Current.ShowMidgameAd(() =>
+            ShowMidgame(() =>
             {
                 _adInProgress = false;
                 next();
