@@ -5,10 +5,10 @@
 Источник (русский Викисловарь, ~270 МБ):
   https://kaikki.org/ruwiktionary/raw-wiktextract-data.jsonl.gz
 Частотный список (для выбора целевых слов, необязательно):
-  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt
+  https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt
 
 Пример:
-  python3 -I build_dictionary.py --input ru.jsonl.gz --freq ru_50k.txt \
+  python3 -I build_dictionary.py --input ru.jsonl.gz --freq ru_full.txt \
       --out ../../Assets/Resources/Languages/ru/words.json
 
 Для другого языка (например, английского) нужен свой профиль в PROFILES
@@ -46,10 +46,29 @@ PROFILES = {
         "blocklist": "ru_blocklist.txt",
         # Не засчитываются на поле: местоимения, падежные формы, имена, сленг, аббревиатуры.
         "common_stoplist": {
-            "ОНА", "ОНИ", "ЛЕТ", "МЭМ", "БОБ", "САН", "БЕТ", "ЕВА", "КЭТ", "СИД", "ЭЛЬ", "КЕН", "СЕТ", "КАЙ",
-            "БРИ", "ХОН", "КОН", "СОЛ", "ГОР", "ЧИН", "ГАЙ", "КИН", "ГАД", "РАБ", "БИЧ", "ГОН", "РОМ", "ИКС",
-            "ФИГ", "ЮГА", "ТОР", "РАШ", "ЧЕТ", "КУШ", "МАН", "ИВИ", "САЙ", "ТАН", "ЛЕН", "СУК", "МАЕ", "ЗАД",
-            "ПОТ", "АРТ", "ПОП", "МАТ", "ПАБ", "СПА",
+            "ОНА", "ОНИ", "ЛЕТ", "МЭМ", "САН", "БЕТ", "ЕВА", "КЭТ", "СИД", "КЕН", "КАЙ", "БРИ", "ХОН", "СОЛ",
+            "ГОР", "КИН", "ГАЙ", "БИЧ", "ИКС", "ФИГ", "ЮГА", "ТОР", "РАШ", "ЧЕТ", "МАН", "ИВИ", "САЙ", "ТАН",
+            "СУК", "МАЕ", "АРТ", "ПОП", "МАТ", "СПА",
+            "ПОГО", "ХАРД", "МЕХА", "ВЕСТ", "МАСС", "ИНДИ", "ШАРА", "АКИМ", "АУТО", "СВИН", "АМИР", "КОРО",
+        },
+        # Трёхбуквенные слова на поле срабатывают чаще всего, поэтому для них — ручной список допустимых
+        # (из частотных существительных убраны падежные формы, сокращения, сленг, редкие заимствования).
+        "common3_allow": {
+            "АКТ", "АУТ", "БАК", "БАЛ", "БАР", "БАС", "БЕС", "БОА", "БОБ", "БОГ", "БОЙ", "БОК", "БОР", "БОТ",
+            "БРА", "БУЙ", "БУК", "БУМ", "БЫК", "БЫТ", "ВАЛ", "ВЕС", "ВИД", "ВОЗ", "ВОЛ", "ВОР", "ГАД", "ГАЗ",
+            "ГЕН", "ГИД", "ГИК", "ГОД", "ГОН", "ГУЛ", "ДАР", "ДЕД", "ДНО", "ДОК", "ДОМ", "ДУБ", "ДУХ", "ДУШ",
+            "ДЫМ", "ДЮК", "ЕДА", "ЕЛЬ", "ЖАР", "ЖИР", "ЖУК", "ЗАЛ", "ЗЕВ", "ЗОВ", "ЗУБ", "ЗУД", "ЗУМ", "ИВА",
+            "ИМЯ", "ИСК", "ЙОД", "КИЙ", "КИТ", "КОД", "КОЛ", "КОН", "КУБ", "КУМ", "КУШ", "ЛАД", "ЛАЗ", "ЛАК",
+            "ЛЕД", "ЛЕН", "ЛЕС", "ЛИС", "ЛОБ", "ЛОГ", "ЛОМ", "ЛОТ", "ЛУГ", "ЛУК", "ЛУЧ", "ЛЮК", "МАГ", "МАК",
+            "МЕД", "МЕЛ", "МЕМ", "МЕХ", "МЕЧ", "МИГ", "МИМ", "МИР", "МИФ", "МОХ", "МУЖ", "МУЛ", "МЫС", "МЭР",
+            "МЯЧ", "НИЗ", "НОЖ", "НОС", "НЮХ", "ОДА", "ОКО", "ОСА", "ОСЬ", "ПАЖ", "ПАЙ", "ПАН", "ПАР", "ПЕС",
+            "ПИК", "ПИР", "ПОТ", "ПУЛ", "ПУП", "ПУФ", "РАБ", "РАЖ", "РАЙ", "РАК", "РЕВ", "РИС", "РИФ", "РОВ",
+            "РОГ", "РОД", "РОК", "РОМ", "РОТ", "РЭП", "РЯД", "САД", "СЕТ", "СОК", "СОМ", "СОН", "СОЯ", "СУД",
+            "СУП", "СЫН", "ТАЗ", "ТИК", "ТИП", "ТИР", "ТИС", "ТИФ", "ТОК", "ТОН", "ТУЗ", "ТУР", "ТЫЛ", "УХА",
+            "УХО", "УЮТ", "ФЕН", "ФЕЯ", "ФУТ", "ХАН", "ХИТ", "ХОД", "ХОР", "ХУК", "ЦЕХ", "ЧАД", "ЧАС", "ЧАТ",
+            "ЧЕК", "ЧИН", "ЧИП", "ЧИФ", "ШАГ", "ШАР", "ШАХ", "ШЕФ", "ШЕЯ", "ШИК", "ШИП", "ШОВ", "ШОК", "ШОУ",
+            "ШУМ", "ШУТ", "ЩИТ", "ЭГО", "ЭЛЬ", "ЭМУ", "ЭРА", "ЭХО", "ЯМА", "ЯРД", "ЛЕВ", "ЕЖ", "ЛОР", "ДОЛ",
+            "КОТ", "ВЕК", "ГОЛ", "ЗЛО", "КОМ", "ЛАЙ", "МАЙ", "МАХ", "МОЛ", "ПАС", "ПАХ", "ПОЛ", "ПУХ", "РОЙ", "СЫР", "ТОМ", "ФОН", "ЧАЙ", "ЧИХ", "БЕГ", "БИТ", "БИЧ", "ГНУ", "АКР", "КЭШ",
         },
         # ЕСТЬ, ЗНАТЬ, ПЕРЕД… — в русском такие омонимы плохие цели.
         "targets_exclude_other_pos": True,
@@ -97,6 +116,10 @@ PROFILES = {
 }
 
 STRESS = re.compile("[̀́]")
+# Части речи, из-за которых слово — плохая цель (ЕСТЬ — глагол, ПЕРЕД — предлог). Имена собственные,
+# аббревиатуры, фразы и т.п. сюда не входят: «Нос» (повесть) не должен выбрасывать НОС.
+MEANINGFUL_POS = {"noun", "verb", "adj", "adv", "pron", "prep", "conj", "particle", "intj", "interj", "num",
+                  "det", "article", "postp", "contraction", "gerund", "participle"}
 LEADING_LABELS = re.compile(r"^(?:[a-zа-яё\-]{2,12}\.\s*,?\s*)+", re.I)
 SPACES = re.compile(r"\s+")
 
@@ -180,7 +203,7 @@ def main():
     ap.add_argument("--max-len", type=int, default=6)
     ap.add_argument("--def-limit", type=int, default=180)
     ap.add_argument("--target-top", type=int, default=15000, help="цели — только из N самых частотных слов")
-    ap.add_argument("--common-top", type=int, default=20000,
+    ap.add_argument("--common-top", type=int, default=100000,
                     help="на поле засчитываются только слова из N самых частотных (и цель)")
     ap.add_argument("--prefiltered", action="store_true",
                     help="вход уже отфильтрован по языку (быстрая проверка lang_code по подстроке отключается)")
@@ -198,6 +221,7 @@ def main():
             blocklist = {normalize(l.strip()) for l in f if l.strip() and not l.startswith("#")}
 
     words = {}
+    raw_of = {}  # нормализованное слово → исходное написание (с «ё»)
     first_pos = {}  # часть речи первой статьи слова — «основная» (DOG — noun, THAT — det)
     plural_forms = set()  # существительные, у которых есть значение «plural of …» (THINGS, YEARS)
     other_pos = set()  # слова, которые бывают и другими частями речи (ЕСТЬ, ЗНАТЬ, ПЕРЕД…)
@@ -212,11 +236,14 @@ def main():
             e = json.loads(line)
             if e.get("lang_code", profile["lang_code"]) != profile["lang_code"]:
                 continue
-            if e.get("word"):
-                first_pos.setdefault(normalize(e["word"]), e.get("pos"))
-            if e.get("pos") != "noun":
-                if e.get("word"):
-                    other_pos.add(normalize(e["word"]))
+            pos = e.get("pos")
+            # Части речи сравниваем по исходному написанию (с «ё»): «мёл» (глагол) не должен выбрасывать МЕЛ.
+            raw_key = (e.get("word") or "").upper()
+            if raw_key and pos in MEANINGFUL_POS:
+                first_pos.setdefault(raw_key, pos)
+            if pos != "noun":
+                if raw_key and pos in MEANINGFUL_POS:
+                    other_pos.add(raw_key)
                 continue
             stats["nouns"] += 1
             raw = e.get("word", "")
@@ -247,13 +274,15 @@ def main():
                 continue
             if w not in words:
                 words[w] = shorten(d, args.def_limit)
+                raw_of[w] = raw.upper()
 
     rank = lambda w: freq_all.get(w, 10**9)
     ordered = sorted(words, key=lambda w: (rank(w), w))
     def everyday_noun(w):
         """Обычное существительное: основная часть речи — noun, не форма мн. ч., не имя/служебное слово."""
-        return (not (profile.get("targets_exclude_other_pos") and w in other_pos)
-                and first_pos.get(w, "noun") == "noun" and w not in plural_forms
+        r = raw_of.get(w, w)
+        return (not (profile.get("targets_exclude_other_pos") and r in other_pos)
+                and first_pos.get(r, "noun") == "noun" and w not in plural_forms
                 and w not in profile["target_stoplist"]
                 and not suffix_blocked(w, profile))
 
@@ -261,7 +290,13 @@ def main():
     # «Распространённые» слова — только они засчитываются на поле (кроме цели). Редкие слова остаются в
     # словаре ради толкований, но не срабатывают случайно.
     common_stop = profile.get("common_stoplist", set())
-    common = [w for w in ordered if rank(w) < args.common_top and everyday_noun(w) and w not in common_stop]
+    allow3 = profile.get("common3_allow")
+    common = [w for w in ordered
+              if rank(w) < args.common_top and everyday_noun(w) and w not in common_stop
+              and (len(w) != 3 or allow3 is None or w in allow3)]
+    # Слова из ручного списка трёхбуквенных — даже если их нет в частотном списке (ЁЖ и т.п.).
+    if allow3:
+        common += [w for w in sorted(allow3) if w in words and w not in common]
 
     out = {
         "source": "Wiktionary (CC BY-SA 4.0) via wiktextract / kaikki.org",
