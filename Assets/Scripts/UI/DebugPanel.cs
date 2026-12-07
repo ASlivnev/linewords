@@ -34,7 +34,7 @@ namespace WordsBlocks.UI
 
             var box = UiFactory.Rect("Fit", overlay.transform);
             FitToParent.Attach(box, new Vector2(760f, 1100f));
-            var bg = UiFactory.Image("Panel", box, new Color(0.12f, 0.12f, 0.16f, 0.97f));
+            var bg = UiFactory.Panel("Panel", box, new Color(0.12f, 0.08f, 0.25f, 0.97f));
             bg.rectTransform.Stretch();
 
             UiFactory.Text("Title", box, "DEBUG  (P — закрыть)", 44, Palette.Accent, TextAnchor.MiddleCenter, FontStyle.Bold)

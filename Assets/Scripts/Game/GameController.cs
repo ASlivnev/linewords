@@ -430,6 +430,8 @@ namespace WordsBlocks.Game
 
                 var hasWord = step.Matches.Any(m => m.Kind == MatchKind.Word);
                 audio?.Play(hasWord ? Sfx.Word : Sfx.Clear);
+                _board.ShowFloatingText(step.Removed, "+" + step.Score, Palette.Accent);
+                if (step.Chain >= 2) _board.ShowCenterText(_lang.Tr("combo", step.Chain), Palette.BlockColor(5));
                 yield return _board.AnimateHighlight(step.Removed);
                 foreach (var m in step.Matches.Where(m => m.Kind == MatchKind.Word))
                 {

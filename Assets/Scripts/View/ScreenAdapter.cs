@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -39,6 +40,8 @@ namespace WordsBlocks.View
             adapter._scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             UiFactory.GradientBackground("Background", go.transform).rectTransform.Stretch();
+            var bokeh = UiFactory.Rect("Bokeh", go.transform).Stretch();
+            bokeh.gameObject.AddComponent<BackgroundBokeh>();
             adapter.SafeRoot = UiFactory.Rect("SafeArea", go.transform);
             adapter.Apply();
             return adapter;
@@ -101,6 +104,75 @@ namespace WordsBlocks.View
             if (size.x <= 0f || size.y <= 0f) return;
             var s = Mathf.Min(MaxScale, Mathf.Min(size.x / DesignSize.x, size.y / DesignSize.y));
             if (!Mathf.Approximately(transform.localScale.x, s)) transform.localScale = new Vector3(s, s, 1f);
+        }
+    }
+
+    /// <summary>Светящиеся круги, медленно плывущие вверх по фону.</summary>
+    public sealed class BackgroundBokeh : MonoBehaviour
+    {
+        private const int Count = 16;
+
+        private struct Bubble
+        {
+            public RectTransform Rect;
+            public float Speed;
+            public float Sway;
+            public float Phase;
+            public float BaseX;
+        }
+
+        private readonly List<Bubble> _bubbles = new List<Bubble>();
+        private RectTransform _rt;
+
+        private void Start()
+        {
+            _rt = (RectTransform)transform;
+            var size = _rt.rect.size;
+            Color[] tints =
+            {
+                new Color(1f, 1f, 1f, 0.09f), new Color(1f, 0.6f, 0.9f, 0.1f), new Color(0.5f, 0.9f, 1f, 0.09f),
+                new Color(1f, 0.9f, 0.5f, 0.07f),
+            };
+            for (var i = 0; i < Count; i++)
+            {
+                var img = UiFactory.Image("Bubble", transform, tints[i % tints.Length], false);
+                img.sprite = CandyArt.SoftCircle;
+                var rt = img.rectTransform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+                var d = UnityEngine.Random.Range(140f, 460f);
+                rt.sizeDelta = new Vector2(d, d);
+                var x = UnityEngine.Random.Range(-0.5f, 0.5f) * size.x;
+                rt.anchoredPosition = new Vector2(x, UnityEngine.Random.Range(-0.5f, 0.5f) * size.y);
+                _bubbles.Add(new Bubble
+                {
+                    Rect = rt,
+                    Speed = UnityEngine.Random.Range(14f, 40f),
+                    Sway = UnityEngine.Random.Range(20f, 60f),
+                    Phase = UnityEngine.Random.Range(0f, 6.28f),
+                    BaseX = x,
+                });
+            }
+        }
+
+        private void Update()
+        {
+            var size = _rt.rect.size;
+            var t = Time.unscaledTime;
+            for (var i = 0; i < _bubbles.Count; i++)
+            {
+                var b = _bubbles[i];
+                var p = b.Rect.anchoredPosition;
+                p.y += b.Speed * Time.unscaledDeltaTime;
+                var r = b.Rect.sizeDelta.y * 0.5f;
+                if (p.y - r > size.y * 0.5f)
+                {
+                    p.y = -size.y * 0.5f - r;
+                    b.BaseX = UnityEngine.Random.Range(-0.5f, 0.5f) * size.x;
+                }
+                p.x = b.BaseX + Mathf.Sin(t * 0.3f + b.Phase) * b.Sway;
+                b.Rect.anchoredPosition = p;
+                _bubbles[i] = b;
+            }
         }
     }
 }

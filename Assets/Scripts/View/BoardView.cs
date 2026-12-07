@@ -54,7 +54,7 @@ namespace WordsBlocks.View
             rt.sizeDelta = area;
 
             var boardOffsetY = _cell * 0.8f;
-            var bg = UiFactory.Image("Background", rt, Palette.Board);
+            var bg = UiFactory.Panel("Background", rt, Palette.Board);
             bg.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, boardOffsetY), boardSize);
 
             var cellsRoot = UiFactory.Rect("Cells", rt);
@@ -79,7 +79,7 @@ namespace WordsBlocks.View
 
             _shooterY = -(rows * 0.5f + 1.0f) * _cell;
 
-            var launcher = UiFactory.Image("Launcher", _blocksRoot, new Color(1f, 1f, 1f, 0.08f));
+            var launcher = UiFactory.Panel("Launcher", _blocksRoot, new Color(0.08f, 0.03f, 0.25f, 0.45f));
             launcher.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, _shooterY),
                 new Vector2(columns * _cell, _cell * 0.9f));
 
@@ -194,7 +194,13 @@ namespace WordsBlocks.View
             var distance = _shooterY - target.y;
             yield return Tween.Move(view.Rect, target, Mathf.Clamp(Mathf.Abs(distance) / (_cell * 22f), 0.08f, 0.25f),
                 Tween.EaseInCubic);
-            yield return Tween.Scale(view.transform, 1.12f, 1f, 0.1f);
+            // Приземление: сплющивается о потолок и упруго возвращается.
+            yield return Tween.Run(0.22f, k =>
+            {
+                if (!view) return;
+                var e = Tween.EaseOutBack(k);
+                view.transform.localScale = new Vector3(Mathf.LerpUnclamped(1.18f, 1f, e), Mathf.LerpUnclamped(0.8f, 1f, e), 1f);
+            }, x => x);
         }
 
         public IEnumerator AnimateHighlight(IEnumerable<Block> blocks)
@@ -224,12 +230,36 @@ namespace WordsBlocks.View
                     _views.Remove(b.Id);
                 }
 
+            foreach (var v in list) Fx.Burst(_blocksRoot, v.Rect.anchoredPosition, v.TileColor, _cell / 110f);
             yield return Tween.Run(0.2f, k =>
             {
-                foreach (var v in list) if (v) v.transform.localScale = Vector3.one * (1f - k);
-            }, Tween.EaseInCubic);
+                foreach (var v in list)
+                    if (v) v.transform.localScale = Vector3.one * (k < 0.3f ? Mathf.Lerp(1f, 1.2f, k / 0.3f) : Mathf.Lerp(1.2f, 0f, (k - 0.3f) / 0.7f));
+            }, x => x);
 
             foreach (var v in list) if (v) Destroy(v.gameObject);
+        }
+
+        /// <summary>Всплывающий текст над центром группы плиток (например, «+30»). Вызывать до удаления плиток.</summary>
+        public void ShowFloatingText(IEnumerable<Block> blocks, string text, Color color, float sizeInCells = 0.45f)
+        {
+            var sum = Vector2.zero;
+            var n = 0;
+            foreach (var b in blocks)
+                if (_views.TryGetValue(b.Id, out var v))
+                {
+                    sum += v.Rect.anchoredPosition;
+                    n++;
+                }
+            if (n == 0) return;
+            Fx.FloatingText(_blocksRoot, sum / n, text, color, Mathf.RoundToInt(_cell * sizeInCells), _cell * 1.1f);
+        }
+
+        /// <summary>Крупная надпись по центру поля (комбо).</summary>
+        public void ShowCenterText(string text, Color color)
+        {
+            Fx.FloatingText(_blocksRoot, new Vector2(0f, _cell * 0.5f), text, color, Mathf.RoundToInt(_cell * 0.7f),
+                _cell * 1.4f, 1.1f);
         }
 
         // ---------- Анимации бустеров ----------
@@ -368,6 +398,7 @@ namespace WordsBlocks.View
             if (!_views.TryGetValue(block.Id, out var view)) yield break;
             _views.Remove(block.Id);
             view.SetHighlight(true);
+            Fx.Burst(_blocksRoot, view.Rect.anchoredPosition, view.TileColor, _cell / 100f, 12);
             if (burst) yield return Shake(view.Rect, _cell * 0.08f, 0.08f);
             yield return Tween.Run(0.16f, k =>
             {

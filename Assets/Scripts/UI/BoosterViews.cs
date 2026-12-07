@@ -36,7 +36,8 @@ namespace WordsBlocks.UI
                 bar._buttons[i] = (RectTransform)btn.transform;
                 bar._backgrounds[i] = btn.GetComponent<Image>();
 
-                bar._badges[i] = UiFactory.Image("Badge", btn.transform, Palette.BlockColor(2));
+                bar._badges[i] = UiFactory.Image("Badge", btn.transform, Color.white, false);
+                bar._badges[i].preserveAspect = true;
                 var badgeRt = bar._badges[i].rectTransform;
                 badgeRt.anchorMin = badgeRt.anchorMax = new Vector2(1f, 1f);
                 badgeRt.pivot = new Vector2(0.5f, 0.5f);
@@ -65,8 +66,9 @@ namespace WordsBlocks.UI
                 var i = (int)type;
                 var count = wallet.Available(type);
                 _counts[i].text = count > 0 ? count.ToString() : "+";
-                _badges[i].color = count > 0 ? Palette.BlockColor(1) : Palette.BlockColor(2);
-                _backgrounds[i].color = active == type ? Palette.Accent : Palette.ButtonAlt;
+                // Значок — маленькая плитка: красный кружок с числом (как уведомление) или зелёный «+».
+                _badges[i].sprite = CandyArt.Tile(count > 0 ? 0 : 2);
+                _backgrounds[i].sprite = CandyArt.Button(active == type ? Palette.Accent : Palette.ButtonAlt);
             }
         }
 
@@ -103,7 +105,7 @@ namespace WordsBlocks.UI
             var fit = UiFactory.Rect("Fit", area);
             FitToParent.Attach(fit, new Vector2(860f, 900f));
 
-            var panel = UiFactory.Image("Panel", fit, Palette.Panel).rectTransform;
+            var panel = UiFactory.Panel("Panel", fit, Palette.Panel).rectTransform;
             panel.Stretch();
 
             var key = "booster_" + type.ToString().ToLowerInvariant();
@@ -126,7 +128,7 @@ namespace WordsBlocks.UI
             UiFactory.Text("Points", panel, pointsLine, 36, Palette.TextDim)
                 .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -440f), new Vector2(780f, 60f));
 
-            var buy = UiFactory.Button("Buy", panel, lang.Tr("buy_for", price), canAfford ? Palette.Button : Palette.Cell,
+            var buy = UiFactory.Button("Buy", panel, lang.Tr("buy_for", price), canAfford ? Palette.Button : Palette.Hex(0x8C88AA),
                 44, () => onBuy());
             buy.interactable = canAfford;
             buy.GetComponent<RectTransform>().Place(new Vector2(0.5f, 0f), new Vector2(0f, 370f), new Vector2(620f, 110f));

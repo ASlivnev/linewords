@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WordsBlocks.View
@@ -12,9 +13,10 @@ namespace WordsBlocks.View
         private static Sprite _rounded;
         private static Sprite _outline;
 
-        // Встроенный динамический шрифт: кириллицу берёт из системных шрифтов.
-        // Для релиза заменить на свой шрифт / TextMeshPro с кириллическим атласом.
-        public static Font Font => _font != null ? _font : _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        // Nunito Black (OFL, Resources/Fonts) — круглый жирный шрифт с кириллицей, работает и в WebGL.
+        public static Font Font => _font != null
+            ? _font
+            : _font = Resources.Load<Font>("Fonts/Nunito-Black") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         /// <summary>Скруглённый квадрат 64x64 с 9-slice бордером.</summary>
         public static Sprite RoundedSprite
@@ -123,7 +125,9 @@ namespace WordsBlocks.View
             t.font = Font;
             t.text = value;
             t.fontSize = fontSize;
-            t.fontStyle = style;
+            // Шрифт и так Black — синтетический жирный не нужен. Bold = «акцентный» текст с контуром.
+            t.fontStyle = FontStyle.Normal;
+            if (style == FontStyle.Bold) AddOutline(t);
             t.color = color;
             t.alignment = align;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -132,20 +136,55 @@ namespace WordsBlocks.View
             return t;
         }
 
+        /// <summary>Тёмный контур + тень — «мультяшный» текст как в играх «три в ряд».</summary>
+        public static void AddOutline(Graphic g, float width = 3f)
+        {
+            var outline = g.gameObject.AddComponent<Outline>();
+            outline.effectColor = Palette.TextOutline;
+            outline.effectDistance = new Vector2(width, -width);
+            var shadow = g.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+            shadow.effectDistance = new Vector2(0f, -width - 2f);
+        }
+
+        /// <summary>Объёмная «конфетная» кнопка цвета color с упругим нажатием.</summary>
         public static Button Button(string name, Transform parent, string label, Color color, int fontSize,
             UnityAction onClick, out Text labelText)
         {
-            var img = Image(name, parent, color);
+            var img = Image(name, parent, Color.white, false);
+            img.sprite = CandyArt.Button(color);
+            img.type = UnityEngine.UI.Image.Type.Sliced;
             img.raycastTarget = true;
             var btn = img.gameObject.AddComponent<Button>();
             var colors = btn.colors;
-            colors.highlightedColor = new Color(0.95f, 0.95f, 0.95f);
-            colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
+            colors.highlightedColor = new Color(1f, 1f, 1f);
+            colors.pressedColor = new Color(0.85f, 0.85f, 0.85f);
+            colors.disabledColor = new Color(0.65f, 0.65f, 0.7f, 0.8f);
             btn.colors = colors;
             btn.onClick.AddListener(onClick);
+            img.gameObject.AddComponent<PressBounce>();
             labelText = Text("Label", img.transform, label, fontSize, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             labelText.rectTransform.Stretch();
+            // Подпись чуть выше центра — над «губой» кнопки.
+            labelText.rectTransform.offsetMin = new Vector2(12f, 8f);
+            labelText.rectTransform.offsetMax = new Vector2(-12f, 0f);
+            labelText.resizeTextForBestFit = true;
+            labelText.resizeTextMinSize = Mathf.Max(14, fontSize / 2);
+            labelText.resizeTextMaxSize = fontSize;
             return btn;
+        }
+
+        /// <summary>Панель: полупрозрачная подложка цвета color со светлой каймой.</summary>
+        public static Image Panel(string name, Transform parent, Color color)
+        {
+            var img = Image(name, parent, color, false);
+            img.sprite = CandyArt.Panel;
+            img.type = UnityEngine.UI.Image.Type.Sliced;
+            var border = Image("Border", img.transform, new Color(1f, 1f, 1f, 0.28f), false);
+            border.sprite = OutlineSprite;
+            border.type = UnityEngine.UI.Image.Type.Sliced;
+            border.rectTransform.Stretch();
+            return img;
         }
 
         public static Button Button(string name, Transform parent, string label, Color color, int fontSize,
@@ -160,8 +199,11 @@ namespace WordsBlocks.View
             iconImage.sprite = icon;
             iconImage.preserveAspect = true;
             iconImage.rectTransform.Stretch();
-            iconImage.rectTransform.offsetMin = new Vector2(16f, 16f);
-            iconImage.rectTransform.offsetMax = new Vector2(-16f, -16f);
+            iconImage.rectTransform.offsetMin = new Vector2(18f, 22f);
+            iconImage.rectTransform.offsetMax = new Vector2(-18f, -14f);
+            var shadow = iconImage.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
+            shadow.effectDistance = new Vector2(0f, -3f);
             return btn;
         }
 
@@ -197,30 +239,56 @@ namespace WordsBlocks.View
         }
     }
 
+    /// <summary>Упругое нажатие кнопки: сжимается при нажатии и отпрыгивает обратно.</summary>
+    public sealed class PressBounce : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        private float _target = 1f;
+        private float _scale = 1f;
+        private float _velocity;
+
+        public void OnPointerDown(PointerEventData eventData) => _target = 0.92f;
+        public void OnPointerUp(PointerEventData eventData) => _target = 1f;
+        public void OnPointerExit(PointerEventData eventData) => _target = 1f;
+
+        private void Update()
+        {
+            // Пружина: даёт лёгкий «перелёт» при отпускании.
+            var dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            _velocity += (_target - _scale) * 600f * dt;
+            _velocity *= Mathf.Exp(-22f * dt);
+            _scale += _velocity * dt;
+            transform.localScale = new Vector3(_scale, _scale, 1f);
+        }
+    }
+
+    /// <summary>Сочная палитра в стиле игр «три в ряд».</summary>
     public static class Palette
     {
-        public static readonly Color Background = Hex(0x1E2233);
-        public static readonly Color BackgroundTop = Hex(0x2B2F4A);
-        public static readonly Color BackgroundBottom = Hex(0x15182A);
-        public static readonly Color Board = Hex(0x2A3047);
-        public static readonly Color Cell = Hex(0x343B57);
-        public static readonly Color Text = Hex(0xF4F1E8);
-        public static readonly Color TextDim = Hex(0xA8AEC6);
-        public static readonly Color Accent = Hex(0xF2B134);
-        public static readonly Color Button = Hex(0x4C6EF5);
-        public static readonly Color ButtonAlt = Hex(0x5C637F);
-        public static readonly Color Overlay = new Color(0f, 0f, 0f, 0.65f);
-        public static readonly Color Panel = Hex(0x2F3652);
+        public static readonly Color BackgroundTop = Hex(0x7B2FF7);
+        public static readonly Color BackgroundBottom = Hex(0x1E6BFF);
+        public static readonly Color Background = BackgroundBottom;
+        public static readonly Color Board = new Color(0.08f, 0.03f, 0.25f, 0.55f);
+        public static readonly Color Cell = new Color(1f, 1f, 1f, 0.09f);
+        public static readonly Color Text = Color.white;
+        public static readonly Color TextDim = Hex(0xE3D8FF);
+        public static readonly Color TextOutline = Hex(0x2A0B5E);
+        public static readonly Color Accent = Hex(0xFFD23F);
+        public static readonly Color Button = Hex(0x2FCB66);
+        public static readonly Color ButtonAlt = Hex(0x7B61FF);
+        public static readonly Color ButtonWarm = Hex(0xFF8A2B);
+        public static readonly Color Overlay = new Color(0.07f, 0.02f, 0.2f, 0.72f);
+        public static readonly Color Panel = new Color(0.23f, 0.11f, 0.56f, 0.94f);
+        public static readonly Color PanelLight = new Color(1f, 1f, 1f, 0.14f);
 
-        /// <summary>Цвета кубиков. Сложность может использовать до BlockColors.Length цветов.</summary>
+        /// <summary>Цвета плиток (у каждого — своя форма, см. CandyArt.ShapeFor).</summary>
         public static readonly Color[] BlockColors =
         {
-            Hex(0xE5484D), // красный
-            Hex(0x3E8EF7), // синий
-            Hex(0x30A46C), // зелёный
-            Hex(0xF5A524), // жёлтый
-            Hex(0x8E4EC6), // фиолетовый
-            Hex(0x12A594), // бирюзовый
+            Hex(0xFF3B5C), // красный — круг
+            Hex(0x2D8CFF), // синий — квадрат
+            Hex(0x2FD16E), // зелёный — шестиугольник
+            Hex(0xFFC531), // жёлтый — ромб
+            Hex(0xB65CFF), // фиолетовый — восьмиугольник
+            Hex(0xFF8A2B), // оранжевый — пятиугольник
         };
 
         public static Color BlockColor(int index) => BlockColors[Math.Abs(index) % BlockColors.Length];

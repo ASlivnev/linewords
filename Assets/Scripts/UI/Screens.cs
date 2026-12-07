@@ -50,7 +50,8 @@ namespace WordsBlocks.UI
         private Text _score;
         private RectTransform _targetPanel;
         private Text _targetLabel;
-        private Text _targetWord;
+        private TileWord _targetWord;
+        private RectTransform _scorePill;
         private Text _words;
         private LanguagePack _lang;
 
@@ -66,21 +67,27 @@ namespace WordsBlocks.UI
                 () => onRestart(), out _).transform;
             hud._mute = MuteButton.Create(rt);
 
-            hud._score = UiFactory.Text("Score", rt, "", 42, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            hud._scorePill = UiFactory.Panel("ScorePill", rt, Palette.Panel).rectTransform;
+            hud._score = UiFactory.Text("Score", hud._scorePill, "", 40, Palette.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
+            hud._score.rectTransform.Stretch();
+            hud._score.rectTransform.offsetMin = new Vector2(16f, 0f);
+            hud._score.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            hud._score.resizeTextForBestFit = true;
+            hud._score.resizeTextMinSize = 20;
+            hud._score.resizeTextMaxSize = 40;
 
-            hud._targetPanel = UiFactory.Image("Target", rt, Palette.Panel).rectTransform;
+            hud._targetPanel = UiFactory.Panel("Target", rt, Palette.Panel).rectTransform;
             hud._targetLabel = UiFactory.Text("Label", hud._targetPanel, "", 34, Palette.TextDim);
             hud._targetLabel.rectTransform.anchorMin = new Vector2(0f, 0.74f);
             hud._targetLabel.rectTransform.anchorMax = new Vector2(1f, 1f);
             hud._targetLabel.rectTransform.offsetMin = hud._targetLabel.rectTransform.offsetMax = Vector2.zero;
-            hud._targetWord = UiFactory.Text("Word", hud._targetPanel, "", 76, Palette.Accent, TextAnchor.MiddleCenter,
-                FontStyle.Bold);
-            hud._targetWord.rectTransform.anchorMin = new Vector2(0f, 0.26f);
-            hud._targetWord.rectTransform.anchorMax = new Vector2(1f, 0.8f);
-            hud._targetWord.rectTransform.offsetMin = hud._targetWord.rectTransform.offsetMax = Vector2.zero;
-            hud._targetWord.resizeTextForBestFit = true;
-            hud._targetWord.resizeTextMinSize = 36;
-            hud._targetWord.resizeTextMaxSize = 76;
+            // Цель — плитками, как на поле.
+            hud._targetWord = TileWord.Create(hud._targetPanel, "Word");
+            var wordRt = (RectTransform)hud._targetWord.transform;
+            wordRt.anchorMin = new Vector2(0.03f, 0.29f);
+            wordRt.anchorMax = new Vector2(0.97f, 0.76f);
+            wordRt.offsetMin = wordRt.offsetMax = Vector2.zero;
+            hud._targetWord.MaxTileSize = 110f;
 
             // Счёт собранных слов и рекорд — видны всегда.
             hud._words = UiFactory.Text("Words", hud._targetPanel, "", 32, Palette.TextDim, TextAnchor.MiddleCenter,
@@ -100,7 +107,7 @@ namespace WordsBlocks.UI
             _lang = lang;
             _menuLabel.text = lang.Tr("menu");
             _targetLabel.text = lang.Tr("target_label");
-            _targetWord.text = target;
+            _targetWord.Set(target);
             SetScore(0);
         }
 
@@ -117,8 +124,9 @@ namespace WordsBlocks.UI
         /// <summary>Новая цель после собранной — с небольшой анимацией.</summary>
         public void SetTarget(string target)
         {
-            _targetWord.text = target;
-            StartCoroutine(Tween.Scale(_targetPanel, 1.15f, 1f, 0.3f, Tween.EaseOutBack));
+            _targetWord.Set(target);
+            _targetWord.PopIn();
+            StartCoroutine(Tween.Scale(_targetPanel, 1.08f, 1f, 0.3f, Tween.EaseOutBack));
         }
 
         /// <summary>Панель цели — для подсветки в обучении.</summary>
@@ -134,8 +142,8 @@ namespace WordsBlocks.UI
 
             var scoreLeft = area.xMin + 240f + Gap;
             var scoreRight = area.xMax - ButtonSize * 2f - Gap * 2f;
-            Place(_score.rectTransform, new Vector2((scoreLeft + scoreRight) * 0.5f, rowY),
-                new Vector2(Mathf.Max(100f, scoreRight - scoreLeft), ButtonSize));
+            Place(_scorePill, new Vector2((scoreLeft + scoreRight) * 0.5f, rowY),
+                new Vector2(Mathf.Max(100f, scoreRight - scoreLeft), ButtonSize * 0.8f));
 
             var panelTop = area.yMax - ButtonSize - Gap;
             var panelH = Mathf.Max(120f, panelTop - area.yMin);
@@ -154,7 +162,7 @@ namespace WordsBlocks.UI
             Place(_mute, new Vector2(area.center.x + half, iconsY), Vector2.one * ButtonSize);
 
             var scoreY = iconsY - ButtonSize - Gap;
-            Place(_score.rectTransform, new Vector2(area.center.x, scoreY), new Vector2(area.width, ButtonSize));
+            Place(_scorePill, new Vector2(area.center.x, scoreY), new Vector2(area.width, ButtonSize * 0.8f));
 
             var panelH = Mathf.Min(260f, scoreY - ButtonSize * 0.5f - Gap - area.yMin);
             Place(_targetPanel, new Vector2(area.center.x, scoreY - ButtonSize * 0.5f - Gap - panelH * 0.5f),
@@ -168,7 +176,7 @@ namespace WordsBlocks.UI
     /// <summary>Модальное окно со словом и его толкованием.</summary>
     public sealed class WordPopup : MonoBehaviour
     {
-        private Text _word;
+        private TileWord _word;
         private Text _tag;
         private Text _definition;
         private Text _stats;
@@ -191,14 +199,15 @@ namespace WordsBlocks.UI
             var fit = UiFactory.Rect("Fit", area);
             FitToParent.Attach(fit, new Vector2(900f, 760f));
 
-            popup._panel = UiFactory.Image("Panel", fit, Palette.Panel).rectTransform;
+            popup._panel = UiFactory.Panel("Panel", fit, Palette.Panel).rectTransform;
             popup._panel.Stretch();
 
             popup._tag = UiFactory.Text("Tag", popup._panel, "", 40, Palette.Accent, TextAnchor.MiddleCenter, FontStyle.Bold);
             popup._tag.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(820f, 60f));
 
-            popup._word = UiFactory.Text("Word", popup._panel, "", 96, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
-            popup._word.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(820f, 120f));
+            popup._word = TileWord.Create(popup._panel, "Word");
+            ((RectTransform)popup._word.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -180f), new Vector2(800f, 130f));
+            popup._word.MaxTileSize = 125f;
 
             popup._definition = UiFactory.Text("Definition", popup._panel, "", 40, Palette.TextDim, TextAnchor.UpperCenter);
             popup._definition.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -380f), new Vector2(800f, 280f));
@@ -221,7 +230,8 @@ namespace WordsBlocks.UI
         public IEnumerator Show(LanguagePack lang, string word, bool isTarget, string stats = null)
         {
             _stats.text = stats ?? "";
-            _word.text = word;
+            _word.Set(word);
+            _word.PopIn();
             _tag.text = isTarget ? lang.Tr("target_word") : "";
             _definition.text = lang.Words.TryGetDefinition(word, out var d) && !string.IsNullOrEmpty(d)
                 ? d
@@ -253,23 +263,38 @@ namespace WordsBlocks.UI
             var box = UiFactory.Rect("Content", root);
             FitToParent.Attach(box, new Vector2(1000f, 1500f), 1.25f);
 
-            UiFactory.Text("Title", box, lang.Tr("title"), 120, Palette.Accent, TextAnchor.MiddleCenter, FontStyle.Bold)
-                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(1000f, 170f));
-            UiFactory.Text("Subtitle", box, lang.Tr("choose_difficulty"), 48, Palette.TextDim)
-                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -360f), new Vector2(900f, 80f));
+            // Логотип: разноцветное название + плитки-«формы», покачивающиеся волной.
+            var title = UiFactory.Text("Title", box, ColorfulTitle(lang.Tr("title")), 104, Color.white,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+            title.supportRichText = true;
+            title.rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(1000f, 150f));
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 50;
+            title.resizeTextMaxSize = 104;
+            var logoTiles = TileWord.Create(box, "LogoTiles");
+            ((RectTransform)logoTiles.transform).Place(new Vector2(0.5f, 1f), new Vector2(0f, -290f), new Vector2(900f, 140f));
+            logoTiles.MaxTileSize = 130f;
+            logoTiles.Bob = true;
+            logoTiles.Set(lang.Tr("logo_tiles"));
 
-            var y = -520f;
+            UiFactory.Text("Subtitle", box, lang.Tr("choose_difficulty"), 46, Palette.TextDim, TextAnchor.MiddleCenter,
+                    FontStyle.Bold)
+                .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -455f), new Vector2(900f, 70f));
+
+            Color[] difficultyColors = { Palette.Button, Palette.ButtonWarm, Palette.BlockColor(0) };
+            var y = -580f;
+            var index = 0;
             foreach (var d in DifficultyPresets.All)
             {
                 var settings = d;
                 var label = $"{lang.Tr(d.Id)}   {lang.Tr("grid_size", d.Columns, d.Rows)}";
-                UiFactory.Button(d.Id, box, label, Palette.Button, 52, () =>
+                UiFactory.Button(d.Id, box, label, difficultyColors[index++ % difficultyColors.Length], 52, () =>
                     {
                         AudioManager.Instance?.Play(Sfx.Click);
                         onPlay(settings);
                     })
-                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(720f, 150f));
-                y -= 190f;
+                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y), new Vector2(720f, 140f));
+                y -= 165f;
             }
 
             UiFactory.Button("HowToPlay", box, lang.Tr("how_to_play"), Palette.ButtonAlt, 40, () =>
@@ -277,16 +302,34 @@ namespace WordsBlocks.UI
                     AudioManager.Instance?.Play(Sfx.Click);
                     onHowToPlay();
                 })
-                .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 20f), new Vector2(560f, 100f));
+                .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 10f), new Vector2(560f, 100f));
 
             if (LanguageRegistry.Available.Count > 1)
                 UiFactory.Button("Language", box, lang.Tr("language", lang.DisplayName), Palette.ButtonAlt, 40,
                         () => onSwitchLanguage())
-                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 140f), new Vector2(560f, 100f));
+                    .GetComponent<RectTransform>().Place(new Vector2(0.5f, 1f), new Vector2(0f, y - 130f), new Vector2(560f, 100f));
 
             UiFactory.Text("Credits", box, lang.Tr("credits"), 26, Palette.TextDim)
                 .rectTransform.Place(new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(1000f, 60f));
             return menu;
+        }
+
+        /// <summary>Каждая буква названия — своим цветом палитры плиток (rich text).</summary>
+        private static string ColorfulTitle(string title)
+        {
+            var sb = new System.Text.StringBuilder();
+            var i = 0;
+            foreach (var ch in title)
+            {
+                if (char.IsWhiteSpace(ch))
+                {
+                    sb.Append(ch);
+                    continue;
+                }
+                var c = Color.Lerp(Palette.BlockColor(i++), Color.white, 0.15f);
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append('>').Append(ch).Append("</color>");
+            }
+            return sb.ToString();
         }
     }
 
@@ -308,12 +351,12 @@ namespace WordsBlocks.UI
             var fit = UiFactory.Rect("Fit", area);
             FitToParent.Attach(fit, new Vector2(900f, 700f));
 
-            var panel = UiFactory.Image("Panel", fit, Palette.Panel).rectTransform;
+            var panel = UiFactory.Panel("Panel", fit, Palette.Panel).rectTransform;
             panel.Stretch();
 
             UiFactory.Text("Title", panel, title, 90, titleColor, TextAnchor.MiddleCenter, FontStyle.Bold)
                 .rectTransform.Place(new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(820f, 130f));
-            UiFactory.Text("Text", panel, text, 44, Palette.Text)
+            UiFactory.Text("Text", panel, text, 44, Palette.Text, TextAnchor.MiddleCenter, FontStyle.Bold)
                 .rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(800f, 220f));
 
             UiFactory.Button("Again", panel, lang.Tr("play_again"), Palette.Button, 46, () => onAgain())

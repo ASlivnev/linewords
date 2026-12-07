@@ -47,7 +47,7 @@ namespace WordsBlocks.UI
             overlay._frame.type = Image.Type.Sliced;
             overlay._frame.rectTransform.anchorMin = overlay._frame.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
 
-            var card = UiFactory.Image("Card", root, Palette.Panel);
+            var card = UiFactory.Panel("Card", root, Palette.Panel);
             card.raycastTarget = true;
             overlay._card = card.rectTransform;
             overlay._card.anchorMin = overlay._card.anchorMax = new Vector2(0.5f, 0.5f);

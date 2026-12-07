@@ -10,6 +10,10 @@ namespace WordsBlocks.Core
         /// <summary>Шаг — это действие бустера (а не совпадение): совпадений нет, только удаление.</summary>
         public bool IsBooster;
 
+        /// <summary>Очки за этот шаг и номер звена в цепочке (1 — первое совпадение, 2+ — комбо).</summary>
+        public int Score;
+        public int Chain;
+
         public List<Match> Matches { get; } = new List<Match>();
         public List<Block> Removed { get; } = new List<Block>();
         public List<BlockMove> Moves { get; } = new List<BlockMove>();
@@ -164,7 +168,7 @@ namespace WordsBlocks.Core
                 if (matches.Count == 0) break;
                 chain++;
 
-                var step = new CascadeStep();
+                var step = new CascadeStep { Chain = chain, Score = ScoreFor(matches) * chain };
                 step.Matches.AddRange(matches);
                 var cells = new HashSet<CellPos>(matches.SelectMany(m => m.Cells));
                 foreach (var p in cells) step.Removed.Add(Grid[p]);
@@ -172,7 +176,7 @@ namespace WordsBlocks.Core
                 step.Moves.AddRange(Grid.ApplyGravity());
                 result.Steps.Add(step);
 
-                result.ScoreGained += ScoreFor(matches) * chain;
+                result.ScoreGained += step.Score;
                 if (matches.Any(m => m.Kind == MatchKind.Word && m.Word == Target)) result.Won = true;
             }
 
