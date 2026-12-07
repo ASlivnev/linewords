@@ -12,7 +12,7 @@ namespace WordsBlocks.View
     {
         private const int TileSize = 128;
 
-        private static readonly Dictionary<int, Sprite> Tiles = new Dictionary<int, Sprite>();
+        private static readonly Dictionary<Color, Sprite> Tiles = new Dictionary<Color, Sprite>();
         private static readonly Dictionary<Color, Sprite> Buttons = new Dictionary<Color, Sprite>();
         private static Sprite _panel;
         private static Sprite _softCircle;
@@ -20,19 +20,23 @@ namespace WordsBlocks.View
 
         // ---------- Плитки ----------
 
-        /// <summary>Глянцевая квадратная плитка цвета colorIndex: 128x128 с тенью снизу.</summary>
-        public static Sprite Tile(int colorIndex)
+        /// <summary>Квадратная плитка цвета блока colorIndex: 128x128 с тенью снизу.</summary>
+        public static Sprite Tile(int colorIndex) => Tile(Palette.BlockColor(colorIndex));
+
+        /// <summary>Квадратная плитка произвольного цвета (например, нейтральные плитки целевого слова).</summary>
+        public static Sprite Tile(Color color)
         {
-            if (Tiles.TryGetValue(colorIndex, out var cached) && cached != null) return cached;
-            var sprite = MakeSprite(RenderTile(colorIndex), TileSize, Vector4.zero, $"Tile_{colorIndex}");
-            Tiles[colorIndex] = sprite;
+            if (Tiles.TryGetValue(color, out var cached) && cached != null) return cached;
+            var sprite = MakeSprite(RenderTile(color), TileSize, Vector4.zero, "Tile");
+            Tiles[color] = sprite;
             return sprite;
         }
 
+        public static Color32[] RenderTile(int colorIndex) => RenderTile(Palette.BlockColor(colorIndex));
+
         /// <summary>Пиксели плитки (без Unity-объектов — можно рендерить и проверять вне движка).</summary>
-        public static Color32[] RenderTile(int colorIndex)
+        public static Color32[] RenderTile(Color color)
         {
-            var color = Palette.BlockColor(colorIndex);
             var light = Color.Lerp(color, Color.white, 0.42f);
             var dark = Color.Lerp(color, Color.black, 0.1f);
             var rim = Color.Lerp(color, Color.black, 0.45f);

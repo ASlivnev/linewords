@@ -21,7 +21,9 @@ namespace WordsBlocks.View
 
         public float MaxTileSize = 140f;
         public bool Bob;
-        public int ColorOffset;
+        /// <summary>Все плитки слова одного цвета — чтобы не путать с цветными плитками поля.</summary>
+        public Color TileColor = Palette.WordTile;
+        public Color LetterColor = Palette.WordLetter;
 
         public static TileWord Create(Transform parent, string name)
         {
@@ -41,8 +43,7 @@ namespace WordsBlocks.View
                 holder.anchorMin = holder.anchorMax = new Vector2(0.5f, 0.5f);
                 holder.sizeDelta = Vector2.one * BuildSize;
                 _holders.Add(holder);
-                var color = (i + ColorOffset) % Palette.BlockColors.Length;
-                _tiles.Add(BlockView.CreateStatic(holder, word[i], color, BuildSize));
+                _tiles.Add(BlockView.CreateStatic(holder, word[i], TileColor, LetterColor, BuildSize));
             }
             _laidOutFor = Vector2.zero;
             Layout();

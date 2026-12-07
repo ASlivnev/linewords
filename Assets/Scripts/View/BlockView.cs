@@ -25,14 +25,18 @@ namespace WordsBlocks.View
             return view;
         }
 
-        /// <summary>Плитка без блока — для логотипа и панели цели.</summary>
-        public static BlockView CreateStatic(Transform parent, char letter, int color, float size)
+        /// <summary>Плитка без блока одного цвета — для целевого слова и окна значения.</summary>
+        public static BlockView CreateStatic(Transform parent, char letter, Color tileColor, Color letterColor, float size)
         {
             var rt = UiFactory.Rect($"Tile_{letter}", parent);
             rt.sizeDelta = new Vector2(size, size);
             var view = rt.gameObject.AddComponent<BlockView>();
             view.Build(rt, size);
-            view.Bind(new Block(-1, letter, color));
+            view.Bind(new Block(-1, letter, 0));
+            view._background.sprite = CandyArt.Tile(tileColor);
+            view._letter.color = letterColor;
+            // На светлой плитке тёмная буква — контур не нужен (делаем его цвета плитки).
+            view._letterOutline.effectColor = new Color(tileColor.r, tileColor.g, tileColor.b, 0f);
             return view;
         }
 

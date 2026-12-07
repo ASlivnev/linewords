@@ -280,6 +280,10 @@ namespace WordsBlocks.View
         public static readonly Color Panel = new Color(0.23f, 0.11f, 0.56f, 0.94f);
         public static readonly Color PanelLight = new Color(1f, 1f, 1f, 0.14f);
 
+        /// <summary>Нейтральные плитки целевого слова: светлые с тёмной буквой.</summary>
+        public static readonly Color WordTile = Hex(0xF3EEFF);
+        public static readonly Color WordLetter = Hex(0x3A1C8C);
+
         /// <summary>Цвета плиток. Сложность может использовать до BlockColors.Length цветов.</summary>
         public static readonly Color[] BlockColors =
         {
