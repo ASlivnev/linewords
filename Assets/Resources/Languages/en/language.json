@@ -44,7 +44,6 @@
     { "k": "not_enough", "v": "You need {0} more points" },
     { "k": "cancel", "v": "Cancel" },
     { "k": "how_to_play", "v": "How to play" },
-    { "k": "tut_goal", "v": "This is the round goal. Build the word «{0}»!" },
     { "k": "tut_shoot", "v": "Tap the highlighted column: the block flies up and sticks to the ceiling. Build «{0}» from top to bottom." },
     { "k": "tut_word_done", "v": "Great! A built word disappears and you learn what it means. Vertical words also read from bottom to top." },
     { "k": "tut_boosters", "v": "Boosters help when you're stuck: the hammer removes a tile, the arrow a row, the cannon a column. You get one of each free every round." },

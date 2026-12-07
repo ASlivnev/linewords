@@ -637,7 +637,6 @@ namespace WordsBlocks.Game
 
             _tutorialColumn = stages[0].Column;
             _board.SetColumnHighlight(_tutorialColumn);
-            yield return _tutorial.ShowCard(_lang.Tr("tut_goal", t.target), _hud.TargetPanel, _lang.Tr("tut_next"));
 
             for (var i = 0; i < stages.Length; i++)
             {
