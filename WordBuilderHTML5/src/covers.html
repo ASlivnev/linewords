@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Word Builder — covers</title>
+    <!-- Обложки для CrazyGames (1920×1080, 800×1200, 800×800), нарисованные графикой самой игры.
+         Открыть через локальный сервер (src/), нажать «Download» под каждой. В сборку не входит. -->
+    <style>
+      @font-face { font-family: "Nunito"; src: url("fonts/nunito-black.woff") format("woff"); }
+      body { background: #222; color: #ddd; font-family: Arial, sans-serif; margin: 20px; }
+      canvas { display: block; margin: 10px 0 4px; max-width: 90vw; height: auto; }
+      a { color: #ffd23f; }
+    </style>
+    <script src="js/core.js"></script>
+    <script src="js/art.js"></script>
+  </head>
+  <body>
+    <div id="out"></div>
+    <script>
+      (async function () {
+        const { Palette, css, drawPanel, fillRounded, drawLetterTile, blockStyles, tinted, softCircle, star } = WB;
+        await document.fonts.load("100px Nunito");
+
+        // Детерминированный «случайный» — обложки всегда одинаковые.
+        let seed = 7;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+        function background(ctx, W, H) {
+          const g = ctx.createLinearGradient(0, 0, 0, H);
+          g.addColorStop(0, css(Palette.BackgroundTop));
+          g.addColorStop(1, css(Palette.BackgroundBottom));
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+          const glow = ctx.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.45, Math.max(W, H) * 0.6);
+          glow.addColorStop(0, "rgba(255,255,255,0.18)");
+          glow.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, W, H);
+          const tints = [[1, 1, 1, 0.1], [1, 0.6, 0.9, 0.12], [0.5, 0.9, 1, 0.1], [1, 0.9, 0.5, 0.08]];
+          for (let i = 0; i < 14; i++) {
+            const d = (0.1 + rnd() * 0.25) * Math.max(W, H);
+            ctx.globalAlpha = tints[i % 4][3];
+            ctx.drawImage(tinted(softCircle(), tints[i % 4]), rnd() * W - d / 2, rnd() * H - d / 2, d, d);
+          }
+          ctx.globalAlpha = 1;
+          const letters = "WORDBUILDERPLAYFUN";
+          for (let i = 0; i < 16; i++) {
+            const s = (0.05 + rnd() * 0.06) * Math.min(W, H);
+            ctx.save();
+            ctx.translate(rnd() * W, rnd() * H);
+            ctx.rotate((rnd() - 0.5) * 1.2);
+            drawLetterTile(ctx, blockStyles[i % 6], letters[i % letters.length], 0, 0, s, 1, 1, 1, 0.18);
+            ctx.restore();
+          }
+          const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+          v.addColorStop(0, "rgba(20,4,60,0)");
+          v.addColorStop(1, "rgba(20,4,60,0.45)");
+          ctx.fillStyle = v;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        /** Поле: панель с клетками и плитками; rows — строки сверху, «.» — пусто, буква:цвет. */
+        function board(ctx, cx, cy, cell, angle, grid) {
+          const rows = grid.length, cols = grid[0].length;
+          const bw = cols * cell + 28, bh = rows * cell + 28;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(angle);
+          for (let i = 5; i >= 1; i--)
+            fillRounded(ctx, [0.06, 0.01, 0.2, 0.08], -bw / 2 - i * 8, -bh / 2 + 14 - i * 5, bw + i * 16, bh + i * 18, 30 + i * 8);
+          drawPanel(ctx, Palette.Board, -bw / 2, -bh / 2, bw, bh);
+          const s = cell - 8;
+          for (let r = 0; r < rows; r++)
+            for (let c = 0; c < cols; c++) {
+              const x = (c - (cols - 1) / 2) * cell, y = (r - (rows - 1) / 2) * cell;
+              fillRounded(ctx, Palette.Cell, x - s / 2, y - s / 2, s, s);
+            }
+          for (let r = 0; r < rows; r++)
+            for (let c = 0; c < cols; c++) {
+              const t = grid[r][c];
+              if (t === ".") continue;
+              const x = (c - (cols - 1) / 2) * cell, y = (r - (rows - 1) / 2) * cell;
+              const glow = t[2] === "*";
+              if (glow) {
+                ctx.globalAlpha = 0.9;
+                ctx.drawImage(tinted(softCircle(), Palette.Accent), x - s * 0.85, y - s * 0.85, s * 1.7, s * 1.7);
+                ctx.globalAlpha = 1;
+              }
+              drawLetterTile(ctx, blockStyles[+t[1]], t[0], x, y, s, 1, glow ? 1.08 : 1, glow ? 1.08 : 1);
+            }
+          ctx.restore();
+        }
+
+        function logo(ctx, x, y, w, h, angle) {
+          const lines = ["WORD", "BUILDER"];
+          const tile = Math.min(h / (lines.length * 1.16), w / (7 * 1.1));
+          const step = tile * 1.1, lineH = tile * 1.16;
+          let k = 0;
+          lines.forEach((line, li) => {
+            const cy = y + h / 2 - (lineH * (lines.length - 1)) / 2 + li * lineH;
+            const start = x + w / 2 - (step * (line.length - 1)) / 2;
+            for (let i = 0; i < line.length; i++, k++) {
+              ctx.save();
+              ctx.translate(start + i * step, cy + Math.sin(k * 0.9) * tile * 0.07);
+              ctx.rotate((angle || 0) + (k % 2 ? 1 : -1) * 0.06);
+              drawLetterTile(ctx, blockStyles[k % 6], line[i], 0, 0, tile, 1, 1, 1);
+              ctx.restore();
+            }
+          });
+        }
+
+        function sparkles(ctx, W, H, n, size) {
+          for (let i = 0; i < n; i++) {
+            const s = size * (0.4 + rnd());
+            ctx.globalAlpha = 0.6 + rnd() * 0.4;
+            ctx.drawImage(star(), rnd() * W - s / 2, rnd() * H - s / 2, s, s);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // Поле с собираемым словом: «FISH» по вертикали светится, вокруг — цветные плитки.
+        const GRID = [
+          ["F3*", "C0", "A1", "T2", "S4"],
+          ["I3*", "O5", "R1", ".", "U0"],
+          ["S3*", "B2", "E4", ".", "N1"],
+          ["H3*", ".", ".", ".", "."],
+          [".", ".", ".", ".", "."],
+        ];
+
+        /** Летящий в поле кубик со следом. */
+        function flyingTile(ctx, x, y, s, letter, color) {
+          for (let i = 3; i >= 1; i--) {
+            ctx.globalAlpha = 0.12 * (4 - i);
+            fillRounded(ctx, [1, 1, 1, 1], x - s * 0.3, y + s * 0.2 + i * s * 0.35, s * 0.6, s * 0.3, s * 0.15);
+          }
+          ctx.globalAlpha = 1;
+          drawLetterTile(ctx, blockStyles[color], letter, x, y, s, 1, 1, 1);
+        }
+
+        const covers = [
+          {
+            name: "cover-landscape-1920x1080", W: 1920, H: 1080,
+            draw(ctx) {
+              board(ctx, 1460, 560, 132, 0.07, GRID);
+              logo(ctx, 30, 160, 1090, 700, -0.03);
+              sparkles(ctx, 1920, 1080, 22, 60);
+            },
+          },
+          {
+            name: "cover-portrait-800x1200", W: 800, H: 1200,
+            draw(ctx) {
+              logo(ctx, 40, 50, 720, 370);
+              board(ctx, 400, 800, 112, 0.06, GRID);
+              sparkles(ctx, 800, 1200, 16, 40);
+            },
+          },
+          {
+            name: "cover-square-800x800", W: 800, H: 800,
+            draw(ctx) {
+              board(ctx, 430, 575, 76, 0.07, GRID);
+              logo(ctx, 30, 20, 740, 320, -0.02);
+              sparkles(ctx, 800, 800, 14, 36);
+            },
+          },
+        ];
+
+        const out = document.getElementById("out");
+        for (const c of covers) {
+          seed = 7;
+          const canvas = document.createElement("canvas");
+          canvas.width = c.W; canvas.height = c.H;
+          const ctx = canvas.getContext("2d");
+          background(ctx, c.W, c.H);
+          c.draw(ctx);
+          const a = document.createElement("a");
+          a.download = c.name + ".png";
+          a.href = canvas.toDataURL("image/png");
+          a.textContent = "Download " + a.download;
+          a.id = c.name;
+          out.appendChild(canvas);
+          out.appendChild(a);
+        }
+        document.title = "covers ready";
+      })();
+    </script>
+  </body>
+</html>

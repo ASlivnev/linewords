@@ -33,4 +33,8 @@ node WordBuilderHTML5/tools/build.js             # сборка в WordBuilderHT
 
 ## Публикация на CrazyGames
 
+Обложки (1920×1080, 800×1200, 800×800) — в `covers/`; нарисованы графикой игры страницей `src/covers.html`
+(открыть через локальный сервер, чтобы перерисовать).
+
+
 Загрузить `dist/word-builder.zip` как HTML5-игру (index.html в корне архива).
