@@ -327,11 +327,11 @@
   }
 
   /** Конфетти (View/Confetti.cs): два залпа снизу по бокам + надпись. Координаты — корневые. */
-  function confetti(layer, banner) {
+  function confetti(layer, banner, count) {
     const W = E.rootW, H = E.rootH;
     const colors = Palette.BlockColors.concat([Palette.Accent, WB.WHITE]);
     const pieces = [];
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < (count || 140); i++) {
       const left = i % 2 === 0;
       const angle = (rand(58, 82) * Math.PI) / 180;
       const speed = rand(0.75, 1.2) * Math.max(H, 1200) * 1.15;
@@ -385,7 +385,8 @@
 
   // ---------- Фон: градиент и «боке» ----------
 
-  const bokeh = { bubbles: [], reset: true };
+  const bokeh = { bubbles: [], tiles: [], reset: true };
+  const DRIFT_LETTERS = "ABCDEFGHIKLMNOPRSTUWАБВГДЕЖЗИКЛМНОПРСТУЯ";
   const TINTS = [[1, 1, 1, 0.09], [1, 0.6, 0.9, 0.1], [0.5, 0.9, 1, 0.09], [1, 0.9, 0.5, 0.07]];
 
   function drawBackground() {
@@ -408,6 +409,28 @@
           });
         }
     }
+    // Плитки-буквы, медленно всплывающие и вращающиеся на фоне (едва заметные).
+    if (!bokeh.tiles.length)
+      for (let i = 0; i < 12; i++)
+        bokeh.tiles.push({
+          x: Math.random(), y: rand(-0.5, 0.5) * H, size: rand(70, 150), speed: rand(10, 26), rot: rand(0, 6.28),
+          spin: rand(-0.25, 0.25), color: i % 6, letter: DRIFT_LETTERS[Math.floor(Math.random() * DRIFT_LETTERS.length)],
+        });
+    const px = pixelScale();
+    for (const t of bokeh.tiles) {
+      t.y -= t.speed * E.dt;
+      t.rot += t.spin * E.dt;
+      if (t.y + t.size < -H / 2) {
+        t.y = H / 2 + t.size; t.x = Math.random();
+        t.letter = DRIFT_LETTERS[Math.floor(Math.random() * DRIFT_LETTERS.length)];
+      }
+      ctx.save();
+      ctx.translate(t.x * W, H / 2 + t.y);
+      ctx.rotate(t.rot);
+      WB.drawLetterTile(ctx, WB.blockStyles[t.color], t.letter, 0, 0, t.size, Math.min(px, 1), 1, 1, 0.13);
+      ctx.restore();
+    }
+
     for (const b of bokeh.bubbles) {
       b.y -= b.speed * E.dt;
       const r = b.d / 2;
@@ -417,6 +440,15 @@
       ctx.drawImage(b.img, x - r, H / 2 + b.y - r, b.d, b.d);
     }
     ctx.globalAlpha = 1;
+    // Виньетка: края темнее — взгляд собирается в центре.
+    if (!bokeh.vignette || bokeh.vw !== W || bokeh.vh !== H) {
+      const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      v.addColorStop(0, "rgba(20,4,60,0)");
+      v.addColorStop(1, "rgba(20,4,60,0.38)");
+      bokeh.vignette = v; bokeh.vw = W; bokeh.vh = H;
+    }
+    ctx.fillStyle = bokeh.vignette;
+    ctx.fillRect(0, 0, W, H);
   }
 
   // ---------- Цикл ----------

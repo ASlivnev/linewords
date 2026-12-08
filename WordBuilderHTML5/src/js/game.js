@@ -133,7 +133,7 @@
   function newView() {
     return {
       views: new Set(), byId: new Map(), next: null, nextHidden: false, hint: null, highlightCol: -1, interactable: true,
-      sprites: [], shake: { x: 0, y: 0 }, fx: new E.FxLayer(), L: null,
+      sprites: [], shake: { x: 0, y: 0 }, pulse: 1, fx: new E.FxLayer(), L: null,
       hud: { word: "", scales: [], wordsScale: 1, panelScale: 1 }, boostersBounds: null,
     };
   }
@@ -389,7 +389,11 @@
     const px = E.pixelScale();
     ctx.save();
     ctx.translate(L.cx, L.cy);
+    if (V.pulse !== 1) ctx.scale(V.pulse, V.pulse);
     const bw = cols * cell + 28, bh = rows * cell + 28;
+    // Мягкая тень под полем: несколько полупрозрачных слоёв (дешевле, чем shadowBlur каждый кадр).
+    for (let i = 4; i >= 1; i--)
+      fillRounded(ctx, [0.06, 0.01, 0.2, 0.07], -bw / 2 - i * 6, -bh / 2 + 10 - i * 4, bw + i * 12, bh + i * 14, 30 + i * 6);
     drawPanel(ctx, Palette.Board, -bw / 2, -bh / 2, bw, bh);
     const s = cell - 8;
     for (let c = 0; c < cols; c++)
@@ -752,23 +756,46 @@
 
   // ---------- Меню ----------
 
+  /** Логотип: название из цветных плиток (по строке на слово), плитки покачиваются волной. */
+  function drawLogo(ctx, title, x, y, w, h) {
+    const lines = title.toUpperCase().split(" ").filter(Boolean);
+    const longest = Math.max(...lines.map((l) => l.length));
+    const tile = Math.min(h / (lines.length * 1.18), w / (longest * 1.1));
+    const step = tile * 1.1, lineH = tile * 1.18;
+    const px = E.pixelScale();
+    let k = 0;
+    lines.forEach((line, li) => {
+      const cy = y + h / 2 - (lineH * (lines.length - 1)) / 2 + li * lineH;
+      const start = x + w / 2 - (step * (line.length - 1)) / 2;
+      for (let i = 0; i < line.length; i++, k++) {
+        const t = E.time * 2.6 - k * 0.45;
+        ctx.save();
+        ctx.translate(start + i * step, cy + Math.sin(t) * tile * 0.06);
+        ctx.rotate((k % 2 ? 1 : -1) * 0.05 + Math.sin(t * 0.5) * 0.03);
+        drawLetterTile(ctx, blockStyles[k % blockStyles.length], line[i], 0, 0, tile, px, 1, 1);
+        ctx.restore();
+      }
+    });
+  }
+
   function drawMenu(ctx) {
     muteButton("menu.mute", E.rootW - 85, 85);
     ctx.save();
     // В альбомной ориентации коробка ниже — меню крупнее.
-    const boxH = E.rootW / E.rootH >= 1.2 ? (A.hasSaved ? 1280 : 1200) : 1500;
+    const boxH = E.rootW / E.rootH >= 1.2 ? (A.hasSaved ? 1360 : 1260) : 1560;
     E.fitBox(1000, boxH, 1.25);
-    drawText(ctx, tr("title"), 0, 90, 1000, 160, { size: 110, fit: 50, bold: true });
+    drawLogo(ctx, tr("title"), 0, 20, 1000, 260);
+    const D = 60; // всё, что ниже логотипа
     const cont = A.hasSaved;
     if (cont)
-      E.button("menu.continue", 500, 330, 720, 140, Palette.Button, tr("continue_game"), 56, () => {
+      E.button("menu.continue", 500, 330 + D, 720, 140, Palette.Button, tr("continue_game"), 56, () => {
         sfx("click");
         tryContinueSavedGame();
       });
-    const subY = cont ? 455 : 340;
+    const subY = (cont ? 455 : 340) + D;
     drawText(ctx, tr("choose_difficulty"), 50, subY - 35, 900, 70, { size: 46, fit: 24, color: Palette.TextDim, bold: true });
     const colors = [Palette.Button, Palette.ButtonWarm, Palette.blockColor(0)];
-    let y = cont ? 580 : 480;
+    let y = (cont ? 580 : 480) + D;
     WB.DIFFICULTIES.forEach((d, i) => {
       const label = tr(d.id) + "   " + tr("grid_size", d.columns, d.rows);
       E.button("menu." + d.id, 500, y, 720, 140, colors[i % colors.length], label, 52, () => {
@@ -1056,6 +1083,7 @@
     if (result.won) {
       // Цель собрана — игра продолжается на том же поле с новой целью.
       sfx("win");
+      celebrateTarget();
       celebrateRecordIfBeaten();
       setHudWords(true);
       setHudTarget(s.target, true);
@@ -1153,6 +1181,18 @@
     if (A.session.solved <= A.bestWords) return;
     A.bestWords = A.session.solved;
     platform.setInt(KEYS.best(A.difficulty), A.bestWords);
+  }
+
+  /** Цель собрана: залп конфетти, искры вокруг панели цели и «вздох» поля. */
+  function celebrateTarget() {
+    E.confetti(screenFx, null, 50);
+    if (V && V.targetPanel) {
+      const r = designToRoot(V.L, V.targetPanel);
+      for (let i = 0; i < 5; i++)
+        E.burst(screenFx, r.x + (r.w * (i + 0.5)) / 5, r.y + r.h * 0.47, Palette.blockColor(i), 1.6, 12, 1);
+    }
+    const v = V;
+    run(tween(0.45, (k) => { if (v) v.pulse = 1 + 0.05 * Math.sin(k * Math.PI); }, Ease.linear).then(() => { if (v) v.pulse = 1; }));
   }
 
   function celebrateRecordIfBeaten() {
@@ -1267,5 +1307,5 @@
     if (el) el.textContent = "Loading error. Please reload the page.";
   });
   WB.fromLocale = fromLocale;
-  if (DEBUG) WB.debug = { A, get V() { return V; }, O, confetti: () => E.confetti(screenFx, tr("new_record")) };
+  if (DEBUG) WB.debug = { A, get V() { return V; }, O, confetti: () => E.confetti(screenFx, tr("new_record")), celebrate: () => celebrateTarget() };
 })(typeof window !== "undefined" ? window : globalThis);
