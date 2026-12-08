@@ -14,18 +14,24 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "Assets", "Resources", "Languages")
 OUT = os.path.join(ROOT, "WordBuilderHTML5", "src", "data")
+STOPLIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "target_stoplist.json")
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     manifest = json.load(open(os.path.join(SRC, "languages.json"), encoding="utf-8"))
+    stoplist = json.load(open(STOPLIST, encoding="utf-8"))
     for lang in manifest["languages"]:
         language = json.load(open(os.path.join(SRC, lang, "language.json"), encoding="utf-8"))
         words = json.load(open(os.path.join(SRC, lang, "words.json"), encoding="utf-8"))
 
         defs = {e["w"]: e["d"] for e in words["words"]}
         board = words.get("common") or [e["w"] for e in words["words"]]
-        targets = words["targets"]
+        # Цели — только частотные (список упорядочен по частоте) и без стоп-слов: имён, сленга, не начальных форм.
+        rule = stoplist.get(lang, {})
+        targets = words["targets"][: rule.get("max_targets") or None]
+        stop = set(rule.get("words", []))
+        targets = [w for w in targets if w not in stop]
 
         small = {
             "code": language["code"],

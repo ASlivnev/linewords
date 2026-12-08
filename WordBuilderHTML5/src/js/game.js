@@ -82,28 +82,47 @@
 
   // ---------- Геометрия игрового экрана ----------
 
-  /** Колонка в «мобильных» координатах 1080×(1620…2340), целиком вписанная в окно (как Relayout). */
+  const SIDE = 480; // ширина боковых панелей в альбомной раскладке
+
+  /**
+   * Раскладка игрового экрана в «дизайн-координатах», целиком вписанная в окно.
+   * Портрет (телефон): колонка 1080×(1620…2340) — сверху панель, поле, снизу бустеры.
+   * Альбом (окно 16:9 на десктопе, телефон боком): высота 1080, поле крупно по центру, слева панель цели
+   * и очков, справа бустеры — иначе в окне 907×510 колонка сжимается в нечитаемую полоску.
+   */
   function layout() {
     const W = E.rootW, H = E.rootH;
-    const designH = clamp((1080 * H) / Math.max(1, W), 1620, 2340);
-    const gs = Math.min(W / 1080, H / designH);
-    const full = { x: 30, y: 30, w: 1020, h: designH - 60 };
-    const hudH = Math.min(360, full.h * 0.25), barH = Math.min(150, full.h * 0.1);
-    const hud = { x: full.x, y: full.y, w: full.w, h: hudH };
-    const bar = { x: full.x, y: full.y + full.h - barH, w: full.w, h: barH };
-    const top = full.y + hudH + 30, bottom = bar.y - 30;
-    const area = { x: full.x, y: top, w: full.w, h: bottom - top };
     const cols = A.difficulty.columns, rows = A.difficulty.rows;
-    const cell = Math.floor(Math.min((area.w - 28) / cols, (area.h - 28) / (rows + 1.6)));
-    return {
-      designH, gs, hud, bar, area, cols, rows, cell,
-      cx: area.x + area.w / 2, cy: area.y + area.h / 2 - cell * 0.8, shooterY: rows / 2 + 1,
-    };
+    const fitBoard = (area) => Math.floor(Math.min((area.w - 28) / cols, (area.h - 28) / (rows + 1.6)));
+    let L;
+    if (W / Math.max(1, H) >= 1.2) {
+      const designH = 1080, designW = clamp((1080 * W) / Math.max(1, H), 1700, 2400);
+      const hud = { x: 30, y: 30, w: SIDE, h: 110 + 20 + 88 + 20 + 400 };
+      const bar = { x: designW - 30 - SIDE, y: 30, w: SIDE, h: designH - 60 };
+      const area = { x: 30 + SIDE + 30, y: 30, w: designW - 2 * (60 + SIDE), h: designH - 60 };
+      L = { landscape: true, designW, designH, hud, bar, area };
+    } else {
+      const designW = 1080, designH = clamp((1080 * H) / Math.max(1, W), 1620, 2340);
+      const full = { x: 30, y: 30, w: 1020, h: designH - 60 };
+      const hudH = Math.min(360, full.h * 0.25), barH = Math.min(150, full.h * 0.1);
+      const hud = { x: full.x, y: full.y, w: full.w, h: hudH };
+      const bar = { x: full.x, y: full.y + full.h - barH, w: full.w, h: barH };
+      const top = full.y + hudH + 30, bottom = bar.y - 30;
+      const area = { x: full.x, y: top, w: full.w, h: bottom - top };
+      L = { landscape: false, designW, designH, hud, bar, area };
+    }
+    L.gs = Math.min(W / L.designW, H / L.designH);
+    L.cols = cols; L.rows = rows;
+    L.cell = fitBoard(L.area);
+    L.cx = L.area.x + L.area.w / 2;
+    L.cy = L.area.y + L.area.h / 2 - L.cell * 0.8;
+    L.shooterY = rows / 2 + 1;
+    return L;
   }
 
   /** Перевод прямоугольника из координат игрового экрана в корневые (для оверлея обучения). */
   function designToRoot(L, r) {
-    const ox = E.rootW / 2 - 540 * L.gs, oy = E.rootH / 2 - (L.designH / 2) * L.gs;
+    const ox = E.rootW / 2 - (L.designW / 2) * L.gs, oy = E.rootH / 2 - (L.designH / 2) * L.gs;
     return { x: ox + r.x * L.gs, y: oy + r.y * L.gs, w: r.w * L.gs, h: r.h * L.gs };
   }
 
@@ -358,7 +377,7 @@
     ctx.save();
     ctx.translate(E.rootW / 2, E.rootH / 2);
     ctx.scale(L.gs, L.gs);
-    ctx.translate(-540, -L.designH / 2);
+    ctx.translate(-L.designW / 2, -L.designH / 2);
     drawBoard(ctx, L);
     drawHud(ctx, L);
     drawBoosters(ctx, L);
@@ -422,6 +441,11 @@
       if (v.sx > 0.001) drawLetterTile(ctx, blockStyles[v.b.color % blockStyles.length], v.b.letter, x, y, s, px, v.sx, v.sy);
     }
 
+    if (A.tutorialActive && V.highlightCol >= 0 && !A.busy && !(O.tutorial && O.tutorial.blocking)) {
+      const r = grid.landingRow(V.highlightCol);
+      if (r >= 0) { const p = cellPos(V.highlightCol, r); drawHand(ctx, p.x * cell, p.y * cell, cell * 1.25); }
+    }
+
     for (const sp of V.sprites) {
       const size = sp.size * cell * sp.scale * sp.grow;
       if (size <= 0.5) continue;
@@ -444,22 +468,72 @@
     ctx.restore();
   }
 
+  /**
+   * Рука-подсказка в обучении: подлетает к клетке, «нажимает» её (с кругом-волной) и повторяет.
+   * (x, y) — кончик пальца, s — размер (клетка).
+   */
+  function drawHand(ctx, x, y, s) {
+    const t = (E.time % 1.5) / 1.5;
+    const approach = t < 0.35 ? Ease.outCubic(t / 0.35) : 1;
+    const press = t > 0.35 && t < 0.55 ? Math.sin(((t - 0.35) / 0.2) * Math.PI) : 0;
+    const fade = t > 0.85 ? 1 - (t - 0.85) / 0.15 : t < 0.1 ? t / 0.1 : 1;
+    if (t > 0.4) {
+      const k = (t - 0.4) / 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, s * (0.12 + 0.4 * k), 0, Math.PI * 2);
+      ctx.lineWidth = s * 0.06 * (1 - k);
+      ctx.strokeStyle = css(WB.WHITE, 0.9 * (1 - k));
+      ctx.stroke();
+    }
+    const sc = s * (1 - 0.1 * press);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(x + s * 0.35 * (1 - approach), y + s * (0.08 + 0.45 * (1 - approach)));
+    ctx.rotate(-0.25);
+    ctx.scale(sc, sc);
+    // Кисть из скруглённых частей: сначала толстый контур всех частей, затем белая заливка поверх — остаётся
+    // только внешний контур.
+    const parts = [
+      [-0.1, 0, 0.2, 0.62, 0.1], // указательный палец
+      [-0.12, 0.36, 0.48, 0.46, 0.16], // ладонь
+      [0.08, 0.3, 0.14, 0.3, 0.07], [0.2, 0.33, 0.14, 0.28, 0.07], // согнутые пальцы
+      [-0.32, 0.46, 0.28, 0.14, 0.07], // большой палец
+    ];
+    ctx.fillStyle = css(Palette.TextOutline, 0.35);
+    for (const [px, py, pw, ph, pr] of parts) { WB.roundRectPath(ctx, px + 0.03, py + 0.06, pw, ph, pr); ctx.fill(); }
+    ctx.fillStyle = css(Palette.TextOutline);
+    for (const [px, py, pw, ph, pr] of parts) { WB.roundRectPath(ctx, px - 0.035, py - 0.035, pw + 0.07, ph + 0.07, pr + 0.035); ctx.fill(); }
+    ctx.fillStyle = "#ffffff";
+    for (const [px, py, pw, ph, pr] of parts) { WB.roundRectPath(ctx, px, py, pw, ph, pr); ctx.fill(); }
+    ctx.fillStyle = css(Palette.Accent);
+    WB.roundRectPath(ctx, -0.12, 0.78, 0.48, 0.14, 0.05);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawHud(ctx, L) {
     const a = L.hud, B = 110, gap = 20, h = V.hud;
     const rowY = a.y + B / 2;
     // Узкая колонка — кнопка «Меню» уже, чтобы очкам хватило места.
-    const menuW = clamp(a.w * 0.26, 170, 240);
+    const menuW = L.landscape ? 240 : clamp(a.w * 0.26, 170, 240);
     E.button("hud.menu", a.x + menuW / 2, rowY, menuW, B, Palette.ButtonAlt, tr("menu"), 36, showMenu);
     muteButton("hud.mute", a.x + a.w - B / 2, rowY);
     E.button("hud.restart", a.x + a.w - B * 1.5 - gap, rowY, B, B, Palette.ButtonAlt, "", 10, restart, { icon: "restart" });
 
-    const sl = a.x + menuW + gap, sr = a.x + a.w - B * 2 - gap * 2;
-    const pw = Math.max(100, sr - sl), ph = B * 0.8;
-    drawPanel(ctx, Palette.Panel, (sl + sr) / 2 - pw / 2, rowY - ph / 2, pw, ph);
-    drawText(ctx, tr("score", A.wallet.points), (sl + sr) / 2 - pw / 2 + 16, rowY - ph / 2, pw - 32, ph,
-      { size: 40, fit: 20, color: Palette.Accent, bold: true });
+    // Очки: в портрете — между кнопками, в альбоме — отдельной строкой во всю ширину панели.
+    const ph = 88;
+    const pill = L.landscape
+      ? { x: a.x, y: a.y + B + gap, w: a.w, h: ph }
+      : (() => {
+        const sl = a.x + menuW + gap, sr = a.x + a.w - B * 2 - gap * 2, pw = Math.max(100, sr - sl);
+        return { x: (sl + sr) / 2 - pw / 2, y: rowY - ph / 2, w: pw, h: ph };
+      })();
+    drawPanel(ctx, Palette.Panel, pill.x, pill.y, pill.w, pill.h);
+    drawText(ctx, tr("score", A.wallet.points), pill.x + 16, pill.y, pill.w - 32, pill.h,
+      { size: L.landscape ? 46 : 40, fit: 20, color: Palette.Accent, bold: true });
 
-    const panelTop = a.y + B + gap, panelH = Math.max(120, a.y + a.h - panelTop);
+    const panelTop = L.landscape ? pill.y + ph + gap : a.y + B + gap;
+    const panelH = Math.max(120, a.y + a.h - panelTop);
     const panel = { x: a.x, y: panelTop, w: a.w, h: panelH };
     V.targetPanel = panel;
     ctx.save();
@@ -467,14 +541,14 @@
     ctx.scale(h.panelScale, h.panelScale);
     ctx.translate(-panel.w / 2, -panel.h / 2);
     drawPanel(ctx, Palette.Panel, 0, 0, panel.w, panel.h);
-    drawText(ctx, tr("target_label"), 0, 0, panel.w, panel.h * 0.26, { size: 34, color: Palette.TextDim });
+    drawText(ctx, tr("target_label"), 0, 0, panel.w, panel.h * 0.26, { size: L.landscape ? 40 : 34, color: Palette.TextDim });
     drawTileWord(ctx, h.word, panel.w * 0.03, panel.h * 0.24, panel.w * 0.94, panel.h * 0.47, 110, h.scales, E.pixelScale());
     const wy = panel.h * 0.7, wh = panel.h * 0.3 - 6;
     ctx.save();
     ctx.translate(panel.w / 2, wy + wh / 2);
     ctx.scale(h.wordsScale, h.wordsScale);
     drawText(ctx, h.wordsText, -panel.w / 2 + 10, -wh / 2, panel.w - 20, wh,
-      { size: 32, fit: 20, color: h.wordsColor, bold: true });
+      { size: L.landscape ? 38 : 32, fit: 20, color: h.wordsColor, bold: true });
     ctx.restore();
     ctx.restore();
   }
@@ -487,14 +561,19 @@
   }
 
   function drawBoosters(ctx, L) {
-    const a = L.bar, n = WB.BOOSTERS.length, gap = 36;
-    const size = Math.min(150, a.h, (a.w - gap * (n - 1)) / n);
+    // Портрет — в ряд под полем, альбом — столбиком справа.
+    const a = L.bar, n = WB.BOOSTERS.length, gap = L.landscape ? 48 : 36;
+    const size = L.landscape ? Math.min(170, a.w, (a.h - gap * (n - 1)) / n) : Math.min(150, a.h, (a.w - gap * (n - 1)) / n);
     const total = size * n + gap * (n - 1);
-    V.boostersBounds = { x: a.x + a.w / 2 - total / 2, y: a.y + a.h / 2 - size / 2, w: total, h: size };
+    const cx = a.x + a.w / 2, cy = a.y + a.h / 2;
+    V.boostersBounds = L.landscape
+      ? { x: cx - size / 2, y: cy - total / 2, w: size, h: total }
+      : { x: cx - total / 2, y: cy - size / 2, w: total, h: size };
     WB.BOOSTERS.forEach((t, i) => {
-      const x = a.x + a.w / 2 - total / 2 + size / 2 + i * (size + gap);
+      const off = -total / 2 + size / 2 + i * (size + gap);
+      const x = L.landscape ? cx : cx + off, y = L.landscape ? cy + off : cy;
       const count = A.wallet.available(t);
-      E.button("boost." + t, x, a.y + a.h / 2, size, size, A.pending === t ? Palette.Accent : Palette.ButtonAlt, "", 10,
+      E.button("boost." + t, x, y, size, size, A.pending === t ? Palette.Accent : Palette.ButtonAlt, "", 10,
         () => onBoosterClicked(t), {
           icon: BOOSTER_ICON[t],
           // Значок: красная плитка с числом (как уведомление) или зелёная с «+».
@@ -676,7 +755,9 @@
   function drawMenu(ctx) {
     muteButton("menu.mute", E.rootW - 85, 85);
     ctx.save();
-    E.fitBox(1000, 1500, 1.25);
+    // В альбомной ориентации коробка ниже — меню крупнее.
+    const boxH = E.rootW / E.rootH >= 1.2 ? (A.hasSaved ? 1280 : 1200) : 1500;
+    E.fitBox(1000, boxH, 1.25);
     drawText(ctx, tr("title"), 0, 90, 1000, 160, { size: 110, fit: 50, bold: true });
     const cont = A.hasSaved;
     if (cont)
@@ -700,7 +781,7 @@
       sfx("click");
       startTutorial();
     });
-    drawText(ctx, tr("credits"), 0, 1430, 1000, 60, { size: 26, fit: 16, color: Palette.TextDim });
+    drawText(ctx, tr("credits"), 0, boxH - 70, 1000, 60, { size: 26, fit: 16, color: Palette.TextDim });
     ctx.restore();
   }
 
